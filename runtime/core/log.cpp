@@ -20,6 +20,7 @@ static std::string g_path;
 static auto g_start = std::chrono::steady_clock::now();
 
 constexpr int kKeep = 30;
+constexpr int kKeepRelease = 3;  // runs kept in a release: prefix.log, then prefix.1.log and prefix.2.log before it
 
 // the run number of prefix_NNN.log, 0 for another name
 static int RunNumber(const fs::path& file, const std::string& prefix) {
@@ -35,6 +36,15 @@ void Init(const std::string& dir, const std::string& prefix, bool append) {
     fs::create_directories(dir, ec);
     if (!kVerbose) {
         g_path = (fs::path(dir) / (prefix + ".log")).string();
+        // the last runs are kept (prefix.1.log, prefix.2.log): a player who froze and started again still has the
+        // run that froze for a bug report (core/report.cpp)
+        if (!append) {
+            for (int i = kKeepRelease - 1; i >= 1; i--) {
+                fs::path from = fs::path(dir) / (prefix + (i == 1 ? std::string() : "." + std::to_string(i - 1)) + ".log");
+                fs::path to = fs::path(dir) / (prefix + "." + std::to_string(i) + ".log");
+                if (fs::exists(from, ec)) fs::rename(from, to, ec);
+            }
+        }
         g_file = std::fopen(g_path.c_str(), append ? "a" : "w");
         return;
     }

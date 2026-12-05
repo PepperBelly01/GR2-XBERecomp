@@ -93,7 +93,13 @@ void LogSystem() {
         LOGR("GPU %zu: %s%s", seen.size(), dd.DeviceString, (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) ? " (primary)" : "");
     }
     Mode desk = Desktop();
-    LOGR("Desktop: %ux%u", desk.width, desk.height);
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    // the refresh rate: frame timing bugs show above some rate only (a player's 144 Hz against the author's 60)
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
+        LOGR("Desktop: %ux%u, %lu Hz", desk.width, desk.height, dm.dmDisplayFrequency);
+    else
+        LOGR("Desktop: %ux%u", desk.width, desk.height);
     LogSettings();
 }
 

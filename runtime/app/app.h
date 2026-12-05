@@ -303,6 +303,8 @@ struct GameInfo {
     bool (*texture_swap)(uint64_t key, const float box[4], bool boxed);
     // xbe file name, SHA-1: other releases the executable runs, each from its own [xbe] named config
     std::vector<std::pair<const char*, const char*>> releases;
+    // the project's "new issue" page, opened after a bug report is made (core/report.cpp); null opens nothing
+    const wchar_t* issues = nullptr;
 };
 extern const GameInfo kGame;
 

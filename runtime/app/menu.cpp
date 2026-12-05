@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <imgui.h>
@@ -23,6 +24,7 @@
 #include "app/app.h"
 #include "audio/audio.h"
 #include "core/input.h"
+#include "core/report.h"
 
 namespace app {
 
@@ -794,14 +796,18 @@ void DrawMenu(double fps) {
     float list_bottom = y + list_h;
     dl->AddLine({pos.x + pad, list_bottom}, {pos.x + pad + inner_w, list_bottom}, kLine, 1.0f);
 
-    // footer: the row's hint, Back, Defaults, Apply
+    // footer: the row's hint, Bug Report, Back, Defaults, Apply
     float fy = pos.y + size.y - foot_h - em * 1.3f;
     float bw = std::round(inner_w * 0.16f), gap = std::round(em * 0.35f);
     float bx = pos.x + pad + inner_w - bw * 3 - gap * 2;
+    float rx = bx - bw - gap * 3;  // Bug Report, set apart from the settings' buttons
+    if (ImGui::IsMouseHoveringRect({rx, fy}, {rx + bw, fy + foot_h}))
+        g_hint = "Makes a zip on your Desktop with the game's logs, settings and newest crash dump (your Windows user name "
+                 "taken out of the logs) and opens the project's issue page: attach it there and say what happened.";
     {
         // the hint wrapped by hand into the space left of the buttons
         std::string hint = g_hint;
-        float max_w = bx - em - (pos.x + pad);
+        float max_w = rx - em - (pos.x + pad);
         float ty = list_bottom + em * 0.45f;
         while (!hint.empty() && ty + em <= fy + foot_h + em * 0.2f) {
             size_t cut = hint.size();
@@ -817,6 +823,12 @@ void DrawMenu(double fps) {
     }
     bool changed = !(g_draft == Get());
     bool close = false;
+    // the logs, settings and newest crash dump into a zip on the Desktop for a GitHub issue (core/report.cpp); off the
+    // UI thread: zipping takes a moment
+    if (PanelButton("Bug Report", {rx, fy}, {bw, foot_h}, kButton, kButtonOn, kText)) {
+        close = true;
+        std::thread([] { report::Create(); }).detach();
+    }
     if (PanelButton("Back", {bx, fy}, {bw, foot_h}, kButton, kButtonOn, kText)) close = true;
     if (PanelButton("Defaults", {bx + bw + gap, fy}, {bw, foot_h}, kButton, kButtonOn, kText)) ResetTab();
     if (PanelButton("Apply", {bx + (bw + gap) * 2, fy}, {bw, foot_h}, kButton, kButtonOn, changed ? kText : kDim) &&

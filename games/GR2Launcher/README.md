@@ -12,6 +12,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - Put your game files in the `assets` folder: a disc image (.iso) of each game, or each game's extracted data files in a folder of its own. You can add one game or both.
 - Run `GR2Launcher.exe` and pick a game. The first start of each game compiles its code for your PC, this only happens once.
 - Recomp settings can be adjusted in the Settings overlay while the game is running, opened with <kbd>F10</kbd>. Both games share them, saved in `settings.toml` beside the launcher.
+- Found a bug? Open the Settings overlay (<kbd>F10</kbd>) and click **Bug Report**: it puts a zip with the game's logs, settings and newest crash dump on your Desktop (your Windows user name is taken out of the logs) and opens the project's GitHub issue page. Attach the zip there and say what happened. After a crash, the game offers to make the report itself.
 - Ghost Recon 2 shows its blood effects when the Summit Strike disc is in `assets` too (the **Blood** option).
 
 ## Features

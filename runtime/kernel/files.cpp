@@ -3,8 +3,10 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cerrno>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -97,6 +99,19 @@ std::map<std::string, fs::path>& OverrideFiles(const fs::path& dir) {
     return files;
 }
 
+// files open now, and of those the ones holding a host FILE (core/report.cpp's status line: a leak shows climbing)
+std::atomic<int> g_open_files{0}, g_open_host_files{0};
+
+// a host file that would not open, with Windows' reason, into a release log (a long session that loses its save
+// and its textures: "too many open files" there means the C runtime's 512 FILEs ran out)
+static void LogOpenFailure(const std::string& host, const char* mode) {
+    int err = errno;
+    static std::atomic<int> logged{0};
+    if (logged.fetch_add(1) < 50)
+        LOGR("files: cannot open %s (%s): %s, %d files open, %d of them host files", host.c_str(), mode, std::strerror(err),
+             g_open_files.load(), g_open_host_files.load());
+}
+
 struct File : Object {
     fs::path host;
     std::string xbox;
@@ -112,9 +127,13 @@ struct File : Object {
     bool delete_on_close = false;
     bool async = false;  // opened without FILE_SYNCHRONOUS_IO_ALERT or _NONALERT (options 0x10, 0x20)
     std::mutex io;  // threads sharing a handle: seek and transfer stay together
-    File() : Object(ObjType::File) {}
+    File() : Object(ObjType::File) { g_open_files++; }
     ~File() override {
-        if (fp) std::fclose(fp);
+        g_open_files--;
+        if (fp) {
+            std::fclose(fp);
+            g_open_host_files--;
+        }
         if (delete_on_close) {
             std::error_code ec;
             fs::remove(host, ec);
@@ -480,6 +499,9 @@ static size_t g_recent_next = 0;
 static uint64_t NowMs() {
     return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
+int OpenFiles() { return g_open_files.load(); }
+int OpenHostFiles() { return g_open_host_files.load(); }
+
 void DumpRecentFiles() {
     std::lock_guard<std::mutex> l(g_recent_lock);
     uint64_t now = NowMs();
@@ -596,7 +618,7 @@ KERNEL_EXPORT(190, NtCreateFile, 9) {
     FILE* fp = std::fopen(host.c_str(), mode);
     if (!fp && std::string(mode) == "r+b") fp = std::fopen(host.c_str(), "rb");  // read only media
     if (!fp) {
-        LOGW("NtCreateFile: cannot open %s", host.c_str());
+        LogOpenFailure(host, mode);
         IoStatus(iosb, kAccessDenied, 0);
         return kAccessDenied;
     }
@@ -604,6 +626,7 @@ KERNEL_EXPORT(190, NtCreateFile, 9) {
     f->host = host;
     f->xbox = Normalize(name);
     f->fp = fp;
+    g_open_host_files++;
     f->delete_on_close = options & 0x1000;  // FILE_DELETE_ON_CLOSE
     f->async = !(options & 0x30);
     W32(handle_out, NewHandle(f));
@@ -633,7 +656,11 @@ KERNEL_EXPORT(202, NtOpenFile, 6) {
     if (!f->dir) {
         if (!InGameFolder(fs::path(host).make_preferred().string())) f->fp = std::fopen(host.c_str(), "r+b");
         if (!f->fp) f->fp = std::fopen(host.c_str(), "rb");
-        if (!f->fp) return kAccessDenied;
+        if (!f->fp) {
+            LogOpenFailure(host, "rb");
+            return kAccessDenied;
+        }
+        g_open_host_files++;
     }
     f->async = !(options & 0x30);
     W32(handle_out, NewHandle(f));
@@ -849,10 +876,15 @@ KERNEL_EXPORT(226, NtSetInformationFile, 5) {
             }
             fs::rename(f->host, host, ec);
             if (!ec) f->host = host;
-            else LOGW("NtSetInformationFile: rename %s to %s failed: %s", f->xbox.c_str(), target.c_str(), ec.message().c_str());
+            // a release log too: saves are written to a cache file and renamed into place
+            else LOGR("files: rename %s to %s failed: %s", f->xbox.c_str(), target.c_str(), ec.message().c_str());
             if (was_open) {
                 f->fp = std::fopen(f->host.string().c_str(), "r+b");
                 if (!f->fp) f->fp = std::fopen(f->host.string().c_str(), "rb");
+                if (!f->fp) {
+                    LogOpenFailure(f->host.string(), "rb");
+                    g_open_host_files--;
+                }
             }
             if (ec) return kAccessDenied;
             if (!root) f->xbox = Normalize(target);

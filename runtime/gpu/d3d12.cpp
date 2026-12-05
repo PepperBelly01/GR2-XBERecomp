@@ -55,6 +55,21 @@ using Microsoft::WRL::ComPtr;
 namespace gpu {
 
 namespace {
+std::mutex g_vram_lock;
+ComPtr<IDXGIAdapter3> g_vram_adapter;  // the device's adapter, for VideoMemory
+}  // namespace
+
+bool VideoMemory(uint64_t& used, uint64_t& budget) {
+    std::lock_guard<std::mutex> lock(g_vram_lock);
+    DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+    if (!g_vram_adapter || FAILED(g_vram_adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info)))
+        return false;
+    used = info.CurrentUsage;
+    budget = info.Budget;
+    return true;
+}
+
+namespace {
 
 constexpr int kFrames = 3;
 constexpr uint64_t kStaleFrames = 8;  // frames a target may go unused and still be read back
@@ -1136,7 +1151,18 @@ bool D3D12Backend::CreateDevice() {
     }
     DXGI_ADAPTER_DESC1 ad{};
     if (adapter) adapter->GetDesc1(&ad);
-    LOGR("D3D12 adapter: %ls", adapter ? ad.Description : L"default");
+    // the driver's version (NVIDIA's own number is the last five digits: 32.0.15.9649 is 596.49), for bug reports
+    LARGE_INTEGER umd{};
+    if (adapter && SUCCEEDED(adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umd)))
+        LOGR("D3D12 adapter: %ls, driver %u.%u.%u.%u, %llu MB", ad.Description, unsigned(umd.QuadPart >> 48),
+             unsigned(umd.QuadPart >> 32 & 0xFFFF), unsigned(umd.QuadPart >> 16 & 0xFFFF), unsigned(umd.QuadPart & 0xFFFF),
+             (unsigned long long)(ad.DedicatedVideoMemory >> 20));
+    else
+        LOGR("D3D12 adapter: %ls", adapter ? ad.Description : L"default");
+    {
+        std::lock_guard<std::mutex> lock(g_vram_lock);
+        if (adapter) adapter.As(&g_vram_adapter);
+    }
     if (GetEnvironmentVariableW(L"XBE_D3D12_DEBUG", nullptr, 0)) dev_.As(&info_queue_);
     D3D12_COMMAND_QUEUE_DESC qd{};
     qd.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -4853,8 +4879,15 @@ void D3D12Backend::Present(const Surface& front) {
     LogDebugMessages();
     bool vsync = app::Get().vsync;
     auto perf_swap = PerfClock::now();
-    swap_->Present(vsync ? 1 : 0, !vsync && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    HRESULT present_hr = swap_->Present(vsync ? 1 : 0, !vsync && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
     g_perf.swap += PerfMs(perf_swap);
+    // the GPU lost (a driver reset, out of video memory): nothing more draws, the reason into a release log once
+    if (FAILED(present_hr)) {
+        static std::atomic<bool> told{false};
+        if (!told.exchange(true))
+            LOGR("d3d12: present failed %08lX, device removed reason %08lX", (unsigned long)present_hr,
+                 (unsigned long)dev_->GetDeviceRemovedReason());
+    }
 
     presents_++;
     presents_seen_.store(presents_);

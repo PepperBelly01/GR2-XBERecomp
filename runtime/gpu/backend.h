@@ -81,4 +81,8 @@ inline std::atomic<bool> g_capture{false};
 // F8: save the last presented frames as images under frames\<time> (diagnostic)
 inline std::atomic<bool> g_frame_history{false};
 
+// the GPU's local memory in use and the budget Windows gives the game, in bytes; false before the device exists
+// (core/report.cpp's status line: textures turning white when it runs out)
+bool VideoMemory(uint64_t& used, uint64_t& budget);
+
 }  // namespace gpu

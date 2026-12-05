@@ -129,6 +129,11 @@ void TakeDiscReads(uint32_t& count, double& ms);
 // the last files opened into the log (files.cpp; F9)
 void DumpRecentFiles();
 void DumpThreads();  // F9: each guest thread's stack
+// for the status line (core/report.cpp): handles the guest holds, its files open and those with a host FILE (the C
+// runtime allows 512 of these at once by default)
+size_t HandleCount();
+int OpenFiles();
+int OpenHostFiles();
 uint32_t DuplicateHandle(uint32_t handle);
 ObjectRef FromPointer(uint32_t guest);  // dispatcher object in guest memory, created on first use
 void Bind(ObjectRef obj, uint32_t guest);

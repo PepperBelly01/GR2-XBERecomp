@@ -146,4 +146,5 @@ const app::GameInfo app::kGame = {
     .pad = MovementPad,                   // movement.cpp: Walk / Run / Slow Walk on the keys, the name wheel's cursor
     .rumble = nullptr,                    // changes a rumble before it is set
     .texture_swap = KeyIconSwap,          // key_icons.cpp: split screen, the keyboard's icons on its player's prompts only
+    .issues = L"https://github.com/PepperBelly01/GR2-XBERecomp/issues/new",  // opened after a bug report (F10, a crash)
 };
