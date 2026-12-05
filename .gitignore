@@ -1,0 +1,11 @@
+/out/
+/build/
+
+# the player's own copy of the game (disc image and extracted files): never versioned
+/Game/
+# the player's own copy of Summit Strike: never versioned
+/GameSS/
+
+.vs/
+.vscode/
+.idea/

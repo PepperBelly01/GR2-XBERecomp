@@ -1,0 +1,30 @@
+// Hooks for Summit Strike's default.xbe. A strong definition replaces the recompiled function at that address.
+// First boot: only the two hooks GR2 needed to boot, at Summit Strike's addresses (found by tools\port_addr.ps1:
+// same code, moved). GR2's other hook files wait in src\game\gr2\ (not compiled) until their addresses are found.
+
+#include "core/log.h"
+#include "kernel/kernel.h"
+#include "xdk/hle.h"
+
+// the game's fatal error (level, printf format, args) (GR2 0x7C7C0): shows the "A problem has occurred" image
+// forever; log its message so the cause is in run_log.txt
+X86_EXTERN_FUNC(__imp__sub_0007DFB0);
+X86_FUNC(sub_0007DFB0) {
+    uint32_t level = kernel::R32(ctx.esp + 4), fmt = kernel::R32(ctx.esp + 8), arg = kernel::R32(ctx.esp + 12);
+    LOGE("game fatal error %u: \"%s\", first argument %08X \"%.200s\"", level, reinterpret_cast<const char*>(base + fmt), arg,
+         arg >= 0x10000 && arg < 0x84000000 ? reinterpret_cast<const char*>(base + arg) : "");
+    kernel::LogGuestStack(ctx, 256);
+    __imp__sub_0007DFB0(ctx, base);
+}
+
+// XOnlineGetUsers(XONLINE_USER users[8], DWORD* count), stdcall, ret 8 (GR2 0x4830F6): the library's own code fails
+// with XONLINE_E_NOT_INITIALIZED, UIX's create fails with it and the game crashes on the null UIX object. A console
+// without accounts answers with none.
+X86_FUNC(sub_0049F856) {
+    uint32_t users = kernel::R32(ctx.esp + 4), count = kernel::R32(ctx.esp + 8);
+    for (uint32_t i = 0; users && i < 0x700; i += 4) kernel::W32(users + i, 0);
+    if (count) kernel::W32(count, 0);
+    LOG_FIRST(1, "gr2ss: XOnlineGetUsers, no accounts");
+    ctx.eax = 0;
+    ctx.esp += 4 + 8;
+}
