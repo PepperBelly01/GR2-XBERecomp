@@ -182,6 +182,8 @@ struct GameValue {
     const char* hint;
     // On / Off instead of a slider (lo 0, hi 1, def 0 or 1): Value(i) is 1 or 0, saved as true or false
     bool toggle = false;
+    // a choice of names instead of a number (lo 0, hi count - 1, step 1): Value(i) is the index, shown as names[i]
+    const char* const* names = nullptr;
 };
 struct GameInfo {
     const wchar_t* title;        // window and splash
@@ -254,6 +256,9 @@ struct GameInfo {
     // none
     std::vector<input::KeyAction> key_actions;
     std::vector<GameValue> values;  // the game's own sliders, listed on the Recomp tab
+    // the console's language setting (XC_LANGUAGE: 1 English, 3 German, 4 French, 5 Spanish, 6 Italian), which the
+    // game reads at its start. Null: English
+    uint32_t (*language)() = nullptr;
     float mouse_y_ratio = 1.0f;  // vertical mouse look over horizontal, for the game's own difference between them
     bool aim_assist = false;     // the game's hooks can turn its aim assist off (Settings::aim_assist): the overlay offers it
     bool movement_modes = false;  // the game side honours Settings::sprint_mode: the overlay offers it

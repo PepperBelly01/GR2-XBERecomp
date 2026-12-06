@@ -103,7 +103,7 @@ std::map<std::string, fs::path>& OverrideFiles(const fs::path& dir) {
 std::atomic<int> g_open_files{0}, g_open_host_files{0};
 
 // a host file that would not open, with Windows' reason, into a release log (a long session that loses its save
-// and its textures: "too many open files" there means the C runtime's 512 FILEs ran out)
+// and its textures: "too many open files" there means the C runtime's FILEs ran out: 8192 since 2026-12-06, app/main.cpp)
 static void LogOpenFailure(const std::string& host, const char* mode) {
     int err = errno;
     static std::atomic<int> logged{0};

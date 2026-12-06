@@ -4,7 +4,8 @@
 // The window is cut diagonally: Ghost Recon 2's title picture upper left, Summit Strike's lower right, each from
 // shell\art\UI_STARTBkgd_US.xpr on the player's own disc (nothing of the games ships with the launcher). The half
 // under the mouse (or picked with the arrows / D-pad) lights up; a click, Enter or A starts it. A game without its
-// disc is greyed with a note. Always shown, so players see they can add Summit Strike.
+// disc is greyed with a note. Always shown, so players see they can add Summit Strike. The bottom left corner shows
+// the games' Language (settings.toml): a click on it, L or Y opens a list to choose from.
 // --dump <folder> writes the decoded pictures as .bmp (for checking the decoders).
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -267,6 +269,155 @@ void ScaleArt() {
     }
 }
 
+// --- the language (user, 2026-12-06) --------------------------------------------------------------------------
+// Both games' F10 General > Language, the "language" line in the shared settings.toml (an index into these, as the
+// games' game_info.cpp list them). A drop menu in the bottom left corner (user): a click on its box, L or Y opens it;
+// the mouse, the arrows or the D-pad / stick pick, a click, Enter or A chooses, Esc, B or a click outside closes.
+constexpr const wchar_t* kLanguages[] = {L"English", L"French", L"German", L"Italian", L"Spanish"};
+constexpr int kLanguageCount = 5;
+int g_language = 0;
+
+fs::path SettingsFile() { return g_home / "settings.toml"; }
+
+// the settings file's top level "language = n" (before its first [section])
+int LoadLanguage() {
+    std::ifstream in(SettingsFile());
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line[0] == '[') break;
+        size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        key.erase(key.find_last_not_of(" \t") + 1);
+        if (key != "language") continue;
+        int v = int(std::atof(line.c_str() + eq + 1) + 0.5);
+        return v >= 0 && v < kLanguageCount ? v : 0;
+    }
+    return 0;
+}
+
+// rewrites that line (or adds it before the first section), the rest of the file as it was
+void SaveLanguage(int v) {
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(SettingsFile());
+        std::string line;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            lines.push_back(line);
+        }
+    }
+    std::string mine = "language = " + std::to_string(v) + ".0";
+    size_t at = lines.size(), section = lines.size();
+    for (size_t i = 0; i < lines.size(); i++) {
+        if (!lines[i].empty() && lines[i][0] == '[') {
+            section = i;
+            break;
+        }
+        size_t eq = lines[i].find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = lines[i].substr(0, eq);
+        key.erase(key.find_last_not_of(" \t") + 1);
+        if (key == "language") {
+            at = i;
+            break;
+        }
+    }
+    if (at < lines.size()) lines[at] = mine;
+    else lines.insert(lines.begin() + section, mine);
+    std::ofstream out(SettingsFile(), std::ios::trunc);
+    for (const std::string& line : lines) out << line << '\n';
+}
+
+void SetLanguage(int v) {
+    if (v == g_language) return;
+    g_language = v;
+    SaveLanguage(g_language);
+}
+
+// the drop menu: a box in the bottom left corner showing the language; open, its list goes up from it
+bool g_menu_open = false;
+int g_menu_lit = 0;  // the list's highlighted language
+
+int ItemHeight() { return std::max(26, g_ch / 24); }
+
+RECT LanguageBox() {
+    int pad = std::max(10, g_ch / 60), h = ItemHeight();
+    return RECT{pad, g_ch - pad - h, pad + std::max(190, g_cw / 4), g_ch - pad};
+}
+
+// language i's row in the open list, the first at the top
+RECT MenuItem(int i) {
+    RECT box = LanguageBox();
+    int h = ItemHeight(), top = box.top - 4 - kLanguageCount * h;
+    return RECT{box.left, top + i * h, box.right, top + (i + 1) * h};
+}
+
+bool InBox(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
+
+// the list row at a point, -1 for none
+int MenuItemAt(int x, int y) {
+    for (int i = 0; i < kLanguageCount; i++)
+        if (InBox(MenuItem(i), x, y)) return i;
+    return -1;
+}
+
+void OpenMenu(bool open) {
+    g_menu_open = open;
+    g_menu_lit = g_language;
+    if (open) g_hover = -1;  // the game halves stay dark while the list is open
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+
+void ChooseLanguage(int i) {
+    SetLanguage(i);
+    OpenMenu(false);
+}
+
+void MoveMenu(int step) {
+    g_menu_lit = std::clamp(g_menu_lit + step, 0, kLanguageCount - 1);
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+
+// the box (and the list when open): dark fill, a light frame, the highlighted row lighter
+void DrawMenu(HDC dc) {
+    HBRUSH fill = CreateSolidBrush(RGB(24, 26, 24)), lit = CreateSolidBrush(RGB(70, 84, 72)),
+           frame = CreateSolidBrush(RGB(150, 160, 150));
+    SelectObject(dc, g_small);
+    SetTextColor(dc, RGB(230, 230, 230));
+    int indent = ItemHeight() / 3;
+    RECT box = LanguageBox();
+    FillRect(dc, &box, g_menu_open ? lit : fill);
+    FrameRect(dc, &box, frame);
+    RECT t = box;
+    t.left += indent;
+    t.right -= indent;
+    std::wstring text = std::wstring(L"Language: ") + kLanguages[g_language];
+    DrawTextW(dc, text.c_str(), -1, &t, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextW(dc, g_menu_open ? L"▼" : L"▲", -1, &t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    if (!g_menu_open) {
+        // beside it: the controller's button for it, and that both games take it
+        RECT hint{box.right + indent, box.top, g_cw, box.bottom};
+        SetTextColor(dc, RGB(190, 190, 190));
+        DrawTextW(dc, L"Y on a controller. Both games, next start", -1, &hint, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    } else {
+        RECT all{box.left, MenuItem(0).top, box.right, MenuItem(kLanguageCount - 1).bottom};
+        FillRect(dc, &all, fill);
+        for (int i = 0; i < kLanguageCount; i++) {
+            RECT r = MenuItem(i);
+            if (i == g_menu_lit) FillRect(dc, &r, lit);
+            r.left += indent;
+            SetTextColor(dc, i == g_language ? RGB(255, 255, 255) : RGB(210, 210, 210));
+            std::wstring name = std::wstring(i == g_language ? L"✓ " : L"    ") + kLanguages[i];
+            DrawTextW(dc, name.c_str(), -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        }
+        FrameRect(dc, &all, frame);
+    }
+    DeleteObject(fill);
+    DeleteObject(lit);
+    DeleteObject(frame);
+}
+
 // --- the window ----------------------------------------------------------------------------------------------
 
 // which half a point is in: 0 above the cut (bottom left to top right), 1 below
@@ -336,6 +487,7 @@ void Paint(HDC dc) {
         r.bottom = r.top + hgt;
         DrawTextW(mem, note.c_str(), -1, &r, DT_CENTER | DT_WORDBREAK);
     }
+    DrawMenu(mem);  // the language, bottom left on the cut's dark band
     BitBlt(dc, 0, 0, g_cw, g_ch, mem, 0, 0, SRCCOPY);
     SelectObject(mem, old);
     DeleteDC(mem);
@@ -418,9 +570,19 @@ void PollPads() {
     }
     uint32_t pressed = now & ~held;
     held = now;
-    if (pressed & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_LEFT | kStickUp)) Pick(0);
-    if (pressed & (XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_RIGHT | kStickDown)) Pick(1);
-    if (pressed & XINPUT_GAMEPAD_A) Launch(g_pick >= 0 ? g_pick : LoadLast());
+    constexpr uint32_t kUp = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_LEFT | kStickUp;
+    constexpr uint32_t kDown = XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_RIGHT | kStickDown;
+    if (g_menu_open) {  // the language list has the pad
+        if (pressed & kUp) MoveMenu(-1);
+        if (pressed & kDown) MoveMenu(1);
+        if (pressed & XINPUT_GAMEPAD_A) ChooseLanguage(g_menu_lit);
+        else if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y)) OpenMenu(false);
+        return;
+    }
+    if (pressed & kUp) Pick(0);
+    if (pressed & kDown) Pick(1);
+    if (pressed & XINPUT_GAMEPAD_Y) OpenMenu(true);
+    else if (pressed & XINPUT_GAMEPAD_A) Launch(g_pick >= 0 ? g_pick : LoadLast());
     else if (pressed & XINPUT_GAMEPAD_B) DestroyWindow(g_hwnd);
 }
 
@@ -449,7 +611,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEMOVE: {
-            int half = HalfAt(short(LOWORD(lp)), short(HIWORD(lp)));
+            int x = short(LOWORD(lp)), y = short(HIWORD(lp));
+            if (g_menu_open) {
+                int i = MenuItemAt(x, y);
+                if (i >= 0 && i != g_menu_lit) {
+                    g_menu_lit = i;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+            }
+            // over the language box, or while its list is open, no game half lights up
+            int half = g_menu_open || InBox(LanguageBox(), x, y) ? -1 : HalfAt(x, y);
             if (half != g_hover || g_pick >= 0) {
                 g_hover = half;
                 g_pick = -1;
@@ -461,10 +632,28 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MOUSELEAVE:
             g_hover = -1;
             return 0;
-        case WM_LBUTTONUP:
-            Launch(HalfAt(short(LOWORD(lp)), short(HIWORD(lp))));
+        case WM_LBUTTONUP: {
+            int x = short(LOWORD(lp)), y = short(HIWORD(lp));
+            if (g_menu_open) {  // a row chooses it; the box or anywhere else closes the list
+                int i = MenuItemAt(x, y);
+                if (i >= 0) ChooseLanguage(i);
+                else OpenMenu(false);
+            } else if (InBox(LanguageBox(), x, y)) {
+                OpenMenu(true);
+            } else {
+                Launch(HalfAt(x, y));
+            }
             return 0;
+        }
         case WM_KEYDOWN:
+            if (g_menu_open) {  // the language list has the keys
+                if (wp == VK_UP || wp == VK_LEFT) MoveMenu(-1);
+                if (wp == VK_DOWN || wp == VK_RIGHT) MoveMenu(1);
+                if (wp == VK_RETURN || wp == VK_SPACE) ChooseLanguage(g_menu_lit);
+                if (wp == VK_ESCAPE || wp == 'L') OpenMenu(false);
+                return 0;
+            }
+            if (wp == 'L') OpenMenu(true);
             if (wp == VK_UP || wp == VK_LEFT) Pick(0);
             if (wp == VK_DOWN || wp == VK_RIGHT) Pick(1);
             if (wp == VK_RETURN || wp == VK_SPACE) Launch(Lit() >= 0 ? Lit() : LoadLast());
@@ -525,6 +714,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show) {
         return 0;
     }
     MoveOldInstall();
+    g_language = LoadLanguage();
 
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;

@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdio>
 #include <cwchar>
 #include <thread>
 
@@ -322,6 +323,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (app::kGame.init) app::kGame.init();
     if (relaunched && !logx::kVerbose) LOGR("Relaunched: %s", IMAGE_XBE);
     else app::LogSystem();
+    // the C runtime's FILE limit, 512 by default: a long session that ran out would fail to load textures and to
+    // write saves (a player's "maximum number of saved games" in GR2, 2026-12-06). 8192 is its highest.
+    if (int n = _setmaxstdio(8192); n != 8192) LOGR("files: open file limit stays %d", _getmaxstdio());
 
     app::GameFiles game;
     if (!app::FindGame(game)) return 1;

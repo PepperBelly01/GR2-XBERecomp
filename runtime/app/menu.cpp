@@ -217,7 +217,8 @@ void ValueSlider(const GameValue& v, float& value) {
         return;
     }
     char text[32];
-    std::snprintf(text, sizeof(text), v.format ? v.format : "%.2f", value);
+    if (v.names) std::snprintf(text, sizeof(text), "%s", v.names[std::clamp(int(value + 0.5f), int(v.lo), int(v.hi))]);
+    else std::snprintf(text, sizeof(text), v.format ? v.format : "%.2f", value);
     if (int s = Stepper(v.label, text, v.hint))
         value = std::clamp(std::round((value + s * v.step) / v.step) * v.step, v.lo, v.hi);
 }

@@ -1,6 +1,19 @@
 #include <cmath>
+#include <string_view>
 
 #include "app/app.h"
+
+// the overlay's Language choices and their Xbox language codes (XC_LANGUAGE)
+static const char* const kLanguageNames[] = {"English", "French", "German", "Italian", "Spanish"};
+static uint32_t Language() {
+    static const uint32_t kCodes[] = {1, 4, 3, 6, 5};
+    for (size_t i = 0; i < app::kGame.values.size(); i++) {
+        if (std::string_view(app::kGame.values[i].key) != "language") continue;
+        int v = int(app::Value(i) + 0.5f);
+        return kCodes[v < 0 || v > 4 ? 0 : v];
+    }
+    return 1;
+}
 
 // The 2D (menus, HUD, full screen passes) is drawn by screen space vertex programs: oPos.xy = v0.xy * c0.xy + c0.zw
 // (D3D c0 = hardware 96, (2, -2, -1, 1) for 0..1 screen coordinates), then the viewport. Its text is drawn by a 3D
@@ -120,7 +133,11 @@ const app::GameInfo app::kGame = {
                // hooks.cpp: the game's shadow fade distances
                {"shadow_distance", "Shadow Distance", "Graphics", 1.0f, 8.0f, 0.5f, 1.0f, "%.1fx",
                 "How far out shadows of vehicles, objects and soldiers are drawn before they fade away. 1x is the "
-                "game's own (10 to 20 m)."}},
+                "game's own (10 to 20 m)."},
+               // the console's language (Language, top of the file): the disc has text, voices and videos in each
+               {"language", "Language", "General", 0.0f, 4.0f, 1.0f, 0.0f, nullptr,
+                "The game's language: text, voices and videos. Takes effect the next start.", false, kLanguageNames}},
+    .language = Language,
     .movement_modes = true,               // movement.cpp: Run (the game's full stick) Hold or Toggle
     .input_devices = true,                // split screen: the overlay's Input Devices (Players 1-4)
     .sprint_name = "Run",

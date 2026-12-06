@@ -47,6 +47,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - **Output** - Automatic, Stereo, 5.1 Surround or Mono. 3D sounds, the reverb and the surround channels are played as on the console.
 
 ### General
+- **Language** - English, French, German, Italian or Spanish: the text, voices and videos, from your own disc. Takes effect the next start.
 - **Skip Intros** - Skips the logo movies at start up.
 - **Blood** (Ghost Recon 2) - Adds the blood effects Summit Strike has, read from your Summit Strike disc.
 - **Persistent Bodies** - Keeps the bodies of fallen soldiers on the map instead of clearing them after a few seconds.
@@ -70,7 +71,8 @@ Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.
 - **Loadout** - The keyboard player's loadout before a co-op mission works with the keyboard and mouse in their part of the screen.
 
 ### Miscellaneous
-- **Launcher** - `GR2Launcher.exe` starts either game and remembers the last one picked.
+- **Launcher** - `GR2Launcher.exe` starts either game and remembers the last one picked. Its Language box (bottom left) sets the language for both games.
+- **Saves** - Each profile keeps its own mid-mission saves. Deleting a profile deletes its saves.
 
 ## Known Issues
 
