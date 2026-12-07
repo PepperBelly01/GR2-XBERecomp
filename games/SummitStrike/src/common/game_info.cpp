@@ -19,8 +19,8 @@ static uint32_t Language() {
 
 // the overlay's Audio volumes (audio/audio.h): Summit Strike's wave banks (the same names as GR2's) in d:\sound say what a sound is. Voices: friendly_voice
 // (fv*.xwb, one per language) and enemy_voice (ev.xwb); music.xwb; effects: base_fx and cached_fx (guns, explosions,
-// impacts, the rain, the distant battle, vehicles, all their loops too); streamed_fx and streamed_dvd, long sounds
-// streamed from the disc, as ambient
+// impacts, the distant battle, vehicles, all their loops too); streamed_fx and streamed_dvd, long sounds
+// streamed from the disc (the rain among them: user, 2026-12-07), as ambient
 static int SoundCategory(const char* path) {
     std::string_view p(path);
     size_t slash = p.find_last_of("\\/");
@@ -175,9 +175,10 @@ const app::GameInfo app::kGame = {
                 "game's own (10 to 20 m)."},
                // the volumes by kind of sound (SoundCategory, SoundLevel, top of the file), in the overlay's Audio
                {"volume_effects", "Effects Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
-                "Gunfire (yours, near and distant), explosions, impacts, vehicles and rain. 100% is the game's own."},
+                "Gunfire (yours, near and distant), explosions, impacts and vehicles. 100% is the game's own."},
                {"volume_ambient", "Ambient Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
-                "Background ambience: the long sounds of the surroundings the game streams from the disc. 100% is the "
+                "Background ambience: the long sounds of the surroundings the game streams from the disc, such as rain. "
+                "100% is the "
                 "game's own."},
                {"volume_voice", "Voice Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
                 "Your team's and the enemy's voices, the radio included. 100% is the game's own."},
