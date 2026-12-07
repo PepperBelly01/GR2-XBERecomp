@@ -4,8 +4,8 @@
 
 ### Volume sliders
 - **Audio volumes** - The F10 overlay's Audio section has Effects, Ambient, Voice and Music volumes and a Reverb level, from 0 to 100% (100% is the game's own).
-  - **Effects** - Gunfire (yours, nearby and distant), explosions, impacts, vehicles and rain.
-  - **Ambient** - The long background sounds the game streams from the disc.
+  - **Effects** - Gunfire (yours, nearby and distant), explosions, impacts and vehicles.
+  - **Ambient** - The long background sounds the game streams from the disc, such as rain.
   - **Voice** - Your team's and the enemy's voices, the radio included.
   - **Music** - The menu and mission music.
   - **Reverb** - The echo of the surroundings on every sound.
