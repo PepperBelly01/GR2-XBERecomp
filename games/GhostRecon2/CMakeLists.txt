@@ -41,4 +41,4 @@ add_xbe_image(GhostRecon2 default.xbe game.toml ${GAME_PARTITIONS} game)
 # GR2Launcher.exe: picks Ghost Recon 2 or Summit Strike (games/GR2Launcher), built here as the release's main project
 add_executable(GR2Launcher WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/../GR2Launcher/launcher.cpp ${SDK}/runtime/kernel/disc.cpp)
 target_include_directories(GR2Launcher PRIVATE ${SDK}/runtime)
-target_link_libraries(GR2Launcher PRIVATE xinput shell32)
+target_link_libraries(GR2Launcher PRIVATE xinput shell32 winhttp)

@@ -251,6 +251,7 @@ struct Voice {
     bool is3d = false;
     bool mute_far = false;  // DSBCAPS_MUTE3DATMAXDISTANCE: silent past its max distance
     bool dense = false;     // its sample is playing on kDenseVoices or more voices this block (MarkDense)
+    int category = 0;       // audio::SoundCategory of its data this block (SoundCategoryOf), logged by F9
     uint32_t flags = 0;     // DSBCAPS, as made (logged by F9)
     uint32_t mode = 0;  // DS3DMODE: 1 head relative, 2 disabled
     float p[3] = {}, min_dist = 1, max_dist = 1e9f;
@@ -1031,6 +1032,18 @@ void StartRecordMix(Voice& v, const Gains& g, float dry, Voice* sub, const Place
     r.output = v.output;
 }
 
+// the game's volume for each sound category this block (audio::SoundLevel, read once a block in Render)
+float g_level[audio::kSoundCategories] = {1, 1, 1, 1, 1, 1};
+
+// a voice's sound category: the file its data was read from (audio::SoundDataCategory), as the game sorted it. No
+// guessing from how it plays: GR2's rapid fire plays on many voices at once and its automatic fire loops (F9, 2026-12-07)
+int SoundCategoryOf(const Voice& v) {
+    if (v.mixin || !audio::SortsSounds()) return audio::kSoundOther;
+    uint32_t addr = v.stream ? (v.packets.empty() ? 0 : v.packets.front().data) : v.data + v.play_start;
+    int c = addr ? audio::SoundDataCategory(addr) : audio::kSoundOther;
+    return c;
+}
+
 void MixVoice(Voice& v, float* bins, uint32_t frames, Voice* sub = nullptr) {
     if (!v.mixin && v.out_cut) v.pop_n = 0;  // back after a cut (pause, a stream run dry): faded in again
     if (!v.mixin && v.pop_n == 0) {  // a new sound: no ear history or high cut state from the last one on this voice
@@ -1051,6 +1064,12 @@ void MixVoice(Voice& v, float* bins, uint32_t frames, Voice* sub = nullptr) {
     if (v.dense)  // one sample many voices play (GR2's rain): turned down, see MarkDense
         for (auto& row : target.bin)
             for (float& x : row) x *= kAmbience;
+    // the game's volume for its kind of sound (the overlay's Audio sliders), on every bin: its sends go with it
+    v.category = SoundCategoryOf(v);
+    float level = g_level[v.category];
+    if (level != 1.0f)
+        for (auto& row : target.bin)
+            for (float& x : row) x *= level;
     float itd = Itd(at.azimuth);
     if (!v.has_gain) {
         v.gain = target;
@@ -1066,7 +1085,7 @@ void MixVoice(Voice& v, float* bins, uint32_t frames, Voice* sub = nullptr) {
         if (lane.row < kMaxChannels) read |= 1u << lane.row;
     }
     uint32_t sub_channels = sub ? std::max<uint32_t>(std::min<uint32_t>(sub->channels, kMaxChannels), 1) : 0;
-    float dry_to = sub ? DryGain(v) * (v.dense ? kAmbience : 1.0f) : 0;
+    float dry_to = sub ? DryGain(v) * (v.dense ? kAmbience : 1.0f) * level : 0;
     if (!v.has_dry) v.dry = dry_to;
     float dry_step = (dry_to - v.dry) / float(frames);
     if (sub) read |= (1u << channels) - 1;
@@ -1195,6 +1214,8 @@ void Render(float* out, uint32_t frames) {
         v.fed = false;
     }
     MarkDense();
+    for (int c = 0; c < audio::kSoundCategories; c++) g_level[c] = audio::SoundLevel(c);
+    dsp::SetReverbLevel(g_level[audio::kSoundReverb]);
     g_block++;
     for (auto& [obj, v] : g_voices) {
         bool mixes = !v.mixin && !v.paused && !v.sync && (v.stream || v.playing || v.stopping);
@@ -1582,13 +1603,14 @@ void DumpRecentSound() {
             std::snprintf(t, sizeof t, " %u@%d", v.bin[s], v.bin_mb[v.bin[s]]);
             bins += t;
         }
-        char line[400];
+        char line[480];
         std::snprintf(line, sizeof line,
                       "%08X %s%s flags %X %uch %uHz vol %.2f head %.2f bins%s | 3d %d mode %u data %d at %.1f %.1f %.1f "
-                      "min %.1f max %.1f att %.2f i3dl2 %.2f/%.2f | mixin %d out %08X | heard %.3f%s",
+                      "min %.1f max %.1f att %.2f i3dl2 %.2f/%.2f | mixin %d out %08X | heard %.3f%s | %s at %.0f%%",
                       obj, v.stream ? "stream" : "buffer", v.looping ? " loop" : "", v.flags, v.channels, v.freq, v.volume,
                       v.headroom, bins.c_str(), v.is3d, v.mode, v.use_data, v.p[0], v.p[1], v.p[2], v.min_dist,
-                      v.max_dist, at.on ? at.att : 1.0f, v.i3dl2_direct, v.i3dl2_room, v.mixin, v.output, loudest, v.dense ? " dense" : "");
+                      v.max_dist, at.on ? at.att : 1.0f, v.i3dl2_direct, v.i3dl2_room, v.mixin, v.output, loudest, v.dense ? " dense" : "",
+                      audio::SoundCategoryName(SoundCategoryOf(v)), g_level[SoundCategoryOf(v)] * 100.0f);
         heard.push_back({loudest, line});
     }
     std::sort(heard.begin(), heard.end(), [](const Heard& a, const Heard& b) { return a.loudest > b.loudest; });

@@ -13,6 +13,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - Run `GR2Launcher.exe` and pick a game. The first start of each game compiles its code for your PC, this only happens once.
 - Recomp settings can be adjusted in the Settings overlay while the game is running, opened with <kbd>F10</kbd>. Both games share them, saved in `settings.toml` beside the launcher.
 - Found a bug? Open the Settings overlay (<kbd>F10</kbd>) and click **Bug Report**: it puts a zip with the game's logs, settings and newest crash dump on your Desktop (your Windows user name is taken out of the logs) and opens the project's GitHub issue page. Attach the zip there and say what happened. After a crash, the game offers to make the report itself.
+- **Quit Game** in the Settings overlay closes the game (click it twice to confirm).
 - Ghost Recon 2 shows its blood effects when the Summit Strike disc is in `assets` too (the **Blood** option).
 
 ## Features
@@ -45,6 +46,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 
 ### Audio
 - **Output** - Automatic, Stereo, 5.1 Surround or Mono. 3D sounds, the reverb and the surround channels are played as on the console.
+- **Volume** - Separate Effects, Ambient, Voice and Music volumes, and the Reverb level, from 0 to 100%.
 
 ### General
 - **Language** - English, French, German, Italian or Spanish: the text, voices and videos, from your own disc. Takes effect the next start.
@@ -71,7 +73,7 @@ Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.
 - **Loadout** - The keyboard player's loadout before a co-op mission works with the keyboard and mouse in their part of the screen.
 
 ### Miscellaneous
-- **Launcher** - `GR2Launcher.exe` starts either game and remembers the last one picked. Its Language box (bottom left) sets the language for both games.
+- **Launcher** - `GR2Launcher.exe` starts either game and remembers the last one picked. Its Language box (bottom left) sets the language for both games, and it tells you when a newer version is out on GitHub.
 - **Saves** - Each profile keeps its own mid-mission saves. Deleting a profile deletes its saves.
 
 ## Known Issues

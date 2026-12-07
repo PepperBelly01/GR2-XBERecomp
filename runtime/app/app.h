@@ -259,6 +259,10 @@ struct GameInfo {
     // the console's language setting (XC_LANGUAGE: 1 English, 3 German, 4 French, 5 Spanish, 6 Italian), which the
     // game reads at its start. Null: English
     uint32_t (*language)() = nullptr;
+    // the game's sound volumes (audio/audio.h): the category of a file it reads its sounds from (an audio::SoundCategory,
+    // kSoundOther for any other file), and a category's level (1 as the title set it). Null: not sorted, all at 1
+    int (*sound_category)(const char* xbox_path) = nullptr;
+    float (*sound_level)(int category) = nullptr;
     float mouse_y_ratio = 1.0f;  // vertical mouse look over horizontal, for the game's own difference between them
     bool aim_assist = false;     // the game's hooks can turn its aim assist off (Settings::aim_assist): the overlay offers it
     bool movement_modes = false;  // the game side honours Settings::sprint_mode: the overlay offers it

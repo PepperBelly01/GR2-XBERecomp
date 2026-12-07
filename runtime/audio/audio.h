@@ -28,3 +28,31 @@ void SetOutputMode(uint32_t mode);
 void SetPaused(bool paused);
 
 }  // namespace audio
+
+// Sound categories, for the game's own volume sliders (GameInfo::sound_category and sound_level): the files a game
+// reads its sounds from say what they are (its wave banks: voices, music, effects), and each playing voice takes the
+// category of the memory its data was read into (categories.cpp)
+namespace audio {
+
+enum SoundCategory : int {
+    kSoundOther = 0,  // not read from a sound file the game named: plays as the title set it
+    kSoundEffects,    // effects: guns, explosions, impacts
+    kSoundAmbient,    // background ambience
+    kSoundVoice,      // speech
+    kSoundMusic,
+    kSoundReverb,     // the title's I3DL2 reverb (a level only: no voice has it)
+    kSoundCategories,
+};
+const char* SoundCategoryName(int category);
+
+// a read of a file into guest memory (kernel files.cpp): its range now holds that file's data, of the game's category
+// for the file (GameInfo::sound_category), or of none
+void NoteRead(const char* xbox_path, uint32_t addr, uint32_t len);
+// the category of the sound data at addr (kSoundOther when unknown)
+int SoundDataCategory(uint32_t addr);
+// a category's level, 1 as the title set it (GameInfo::sound_level)
+float SoundLevel(int category);
+// a game sorts its sounds: reads are noted only then
+bool SortsSounds();
+
+}  // namespace audio

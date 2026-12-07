@@ -1,7 +1,9 @@
+#include <cctype>
 #include <cmath>
 #include <string_view>
 
 #include "app/app.h"
+#include "audio/audio.h"
 
 // the overlay's Language choices and their Xbox language codes (XC_LANGUAGE)
 static const char* const kLanguageNames[] = {"English", "French", "German", "Italian", "Spanish"};
@@ -13,6 +15,43 @@ static uint32_t Language() {
         return kCodes[v < 0 || v > 4 ? 0 : v];
     }
     return 1;
+}
+
+// the overlay's Audio volumes (audio/audio.h): Summit Strike's wave banks (the same names as GR2's) in d:\sound say what a sound is. Voices: friendly_voice
+// (fv*.xwb, one per language) and enemy_voice (ev.xwb); music.xwb; effects: base_fx and cached_fx (guns, explosions,
+// impacts, the rain, the distant battle, vehicles, all their loops too); streamed_fx and streamed_dvd, long sounds
+// streamed from the disc, as ambient
+static int SoundCategory(const char* path) {
+    std::string_view p(path);
+    size_t slash = p.find_last_of("\\/");
+    std::string_view name = slash == std::string_view::npos ? p : p.substr(slash + 1);
+    auto is = [&](std::string_view prefix) {
+        if (name.size() < prefix.size()) return false;
+        for (size_t i = 0; i < prefix.size(); i++)
+            if (std::tolower(static_cast<unsigned char>(name[i])) != prefix[i]) return false;
+        return true;
+    };
+    if (name.size() < 4 || (name.substr(name.size() - 4) != ".xwb" && name.substr(name.size() - 4) != ".XWB"))
+        return audio::kSoundOther;
+    if (is("fv") || is("ev.")) return audio::kSoundVoice;
+    if (is("music")) return audio::kSoundMusic;
+    if (is("streamed_")) return audio::kSoundAmbient;
+    if (is("base_fx") || is("cached_fx")) return audio::kSoundEffects;
+    return audio::kSoundOther;
+}
+
+// the slider's key for each category, in percent
+static float SoundLevel(int category) {
+    static const char* const kKeys[] = {nullptr, "volume_effects", "volume_ambient", "volume_voice", "volume_music",
+                                        "volume_reverb"};
+    static int index[audio::kSoundCategories] = {-2, -2, -2, -2, -2, -2};  // -2 not looked up yet, -1 none
+    if (category <= 0 || category >= audio::kSoundCategories) return 1.0f;
+    if (index[category] == -2) {
+        index[category] = -1;
+        for (size_t i = 0; i < app::kGame.values.size(); i++)
+            if (std::string_view(app::kGame.values[i].key) == kKeys[category]) index[category] = int(i);
+    }
+    return index[category] < 0 ? 1.0f : app::Value(size_t(index[category])) / 100.0f;
 }
 
 // The 2D (menus, HUD, full screen passes) is drawn by screen space vertex programs: oPos.xy = v0.xy * c0.xy + c0.zw
@@ -134,10 +173,24 @@ const app::GameInfo app::kGame = {
                {"shadow_distance", "Shadow Distance", "Graphics", 1.0f, 8.0f, 0.5f, 1.0f, "%.1fx",
                 "How far out shadows of vehicles, objects and soldiers are drawn before they fade away. 1x is the "
                 "game's own (10 to 20 m)."},
+               // the volumes by kind of sound (SoundCategory, SoundLevel, top of the file), in the overlay's Audio
+               {"volume_effects", "Effects Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
+                "Gunfire (yours, near and distant), explosions, impacts, vehicles and rain. 100% is the game's own."},
+               {"volume_ambient", "Ambient Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
+                "Background ambience: the long sounds of the surroundings the game streams from the disc. 100% is the "
+                "game's own."},
+               {"volume_voice", "Voice Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
+                "Your team's and the enemy's voices, the radio included. 100% is the game's own."},
+               {"volume_music", "Music Volume", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
+                "The menu and mission music. 100% is the game's own."},
+               {"volume_reverb", "Reverb", "Audio", 0.0f, 100.0f, 5.0f, 100.0f, "%.0f%%",
+                "The echo of the surroundings on every sound. 100% is the game's own."},
                // the console's language (Language, top of the file): the disc has text, voices and videos in each
                {"language", "Language", "General", 0.0f, 4.0f, 1.0f, 0.0f, nullptr,
                 "The game's language: text, voices and videos. Takes effect the next start.", false, kLanguageNames}},
     .language = Language,
+    .sound_category = SoundCategory,
+    .sound_level = SoundLevel,
     .movement_modes = true,               // movement.cpp: Run (the game's full stick) Hold or Toggle
     .input_devices = true,                // split screen: the overlay's Input Devices (Players 1-4)
     .sprint_name = "Run",

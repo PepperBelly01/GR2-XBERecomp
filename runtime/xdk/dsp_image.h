@@ -16,5 +16,7 @@ bool Loaded();
 void SetListener(const float* p);
 // frames of kBins interleaved: the voice processor's mix in, the speaker bins 0..5 out
 void Run(float* bins, uint32_t frames);
+// the I3DL2 reverb's output level, 1 as the title set it (the game's Reverb volume, audio::SoundLevel)
+void SetReverbLevel(float level);
 
 }  // namespace dsp

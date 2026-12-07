@@ -6,6 +6,7 @@
 // under the mouse (or picked with the arrows / D-pad) lights up; a click, Enter or A starts it. A game without its
 // disc is greyed with a note. Always shown, so players see they can add Summit Strike. The bottom left corner shows
 // the games' Language (settings.toml): a click on it, L or Y opens a list to choose from.
+// The top right corner shows this version, or a newer release on GitHub with a way to its page (the update check).
 // --dump <folder> writes the decoded pictures as .bmp (for checking the decoders).
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -16,14 +17,17 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <xinput.h>
+#include <winhttp.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "kernel/disc.h"
@@ -418,6 +422,133 @@ void DrawMenu(HDC dc) {
     DeleteObject(frame);
 }
 
+// --- the update check ------------------------------------------------------------------------------------------
+// This release's version (release.ps1 refuses to pack a zip whose version differs). At the start a background thread
+// asks GitHub for the latest release's tag (nothing about the player is sent: one GET of the public API); a newer one
+// shows a box in the top right corner that opens the release page in the browser (a click, U or X on a controller).
+// No internet, an error or an odd answer: nothing is shown but this version.
+constexpr const wchar_t* kVersion = L"1.3";
+constexpr const wchar_t* kRepo = L"PepperBelly01/GR2-XBERecomp";
+constexpr UINT kUpdateFound = WM_APP + 1;  // the check's answer: g_latest is set
+std::wstring g_latest;                      // the newer release's tag ("v1.3"), empty when none
+
+// "v1.10.2" as numbers, empty if it is not a version
+std::vector<int> VersionParts(const std::wstring& tag) {
+    std::vector<int> parts;
+    size_t i = !tag.empty() && (tag[0] == L'v' || tag[0] == L'V') ? 1 : 0;
+    while (i < tag.size()) {
+        if (!iswdigit(tag[i])) return {};
+        int n = 0;
+        while (i < tag.size() && iswdigit(tag[i]) && n < 100000) n = n * 10 + (tag[i++] - L'0');
+        parts.push_back(n);
+        if (i < tag.size() && tag[i++] != L'.') return {};
+        if (i == tag.size() && tag.back() == L'.') return {};
+    }
+    return parts;
+}
+
+bool Newer(const std::wstring& tag, const std::wstring& than) {
+    std::vector<int> a = VersionParts(tag), b = VersionParts(than);
+    if (a.empty() || b.empty()) return false;
+    a.resize(std::max(a.size(), b.size()));
+    b.resize(a.size());
+    return a > b;
+}
+
+// GET api.github.com/repos/<kRepo>/releases/latest, its "tag_name"; empty on any failure
+std::wstring LatestTag() {
+    std::string body;
+    HINTERNET session = WinHttpOpen(L"GR2Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return {};
+    WinHttpSetTimeouts(session, 5000, 5000, 5000, 5000);
+    HINTERNET connect = WinHttpConnect(session, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    std::wstring path = std::wstring(L"/repos/") + kRepo + L"/releases/latest";
+    HINTERNET request = connect ? WinHttpOpenRequest(connect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                                     WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
+                                : nullptr;
+    DWORD status = 0, size = sizeof(status);
+    if (request &&
+        WinHttpSendRequest(request, L"Accept: application/vnd.github+json\r\n", DWORD(-1), WINHTTP_NO_REQUEST_DATA, 0, 0,
+                           0) &&
+        WinHttpReceiveResponse(request, nullptr) &&
+        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                            &status, &size, WINHTTP_NO_HEADER_INDEX) &&
+        status == 200) {
+        for (DWORD n = 0; WinHttpQueryDataAvailable(request, &n) && n && body.size() < 1 << 20;) {
+            std::string chunk(n, '\0');
+            DWORD got = 0;
+            if (!WinHttpReadData(request, chunk.data(), n, &got) || !got) break;
+            body.append(chunk.data(), got);
+        }
+    }
+    if (request) WinHttpCloseHandle(request);
+    if (connect) WinHttpCloseHandle(connect);
+    WinHttpCloseHandle(session);
+    size_t at = body.find("\"tag_name\"");
+    if (at == std::string::npos) return {};
+    at = body.find('"', body.find(':', at) + 1);
+    size_t end = at == std::string::npos ? at : body.find('"', at + 1);
+    if (end == std::string::npos || end - at > 32) return {};
+    std::string tag = body.substr(at + 1, end - at - 1);
+    return VersionParts(std::wstring(tag.begin(), tag.end())).empty() ? std::wstring{} : std::wstring(tag.begin(), tag.end());
+}
+
+void StartUpdateCheck() {
+    std::thread([] {
+        std::wstring tag = LatestTag();
+        if (Newer(tag, kVersion)) {
+            g_latest = tag;
+            PostMessageW(g_hwnd, kUpdateFound, 0, 0);
+        }
+    }).detach();
+}
+
+// the release page, in the player's browser (a fixed address: nothing from the answer goes in it)
+void OpenReleasePage() {
+    std::wstring url = std::wstring(L"https://github.com/") + kRepo + L"/releases/latest";
+    ShellExecuteW(g_hwnd, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+bool g_update_shown = false;  // set on the UI thread once kUpdateFound arrives
+
+// the top right corner, at the cut's other end: the update box (when there is one), else the version, dim
+RECT UpdateBox() {
+    int pad = std::max(10, g_ch / 60), h = ItemHeight();
+    return RECT{g_cw - pad - std::max(240, g_cw / 3), pad, g_cw - pad, pad + h};
+}
+
+void DrawUpdate(HDC dc) {
+    SelectObject(dc, g_small);
+    RECT box = UpdateBox();
+    int indent = ItemHeight() / 3;
+    if (!g_update_shown) {
+        RECT t = box;
+        t.right -= indent;
+        SetTextColor(dc, RGB(150, 150, 150));
+        std::wstring v = std::wstring(L"v") + kVersion;
+        DrawTextW(dc, v.c_str(), -1, &t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        return;
+    }
+    HBRUSH fill = CreateSolidBrush(RGB(70, 84, 72)), frame = CreateSolidBrush(RGB(150, 160, 150));
+    FillRect(dc, &box, fill);
+    FrameRect(dc, &box, frame);
+    RECT t = box;
+    t.left += indent;
+    t.right -= indent;
+    SetTextColor(dc, RGB(255, 255, 255));
+    std::wstring text = L"Update available: " + g_latest;
+    DrawTextW(dc, text.c_str(), -1, &t, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextW(dc, L"Get it ›", -1, &t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    // under it: how, and what to do with the zip
+    RECT hint{box.left - g_cw, box.bottom + 2, box.right, box.bottom + 2 + ItemHeight()};
+    SetTextColor(dc, RGB(190, 190, 190));
+    DrawTextW(dc, L"Click, U or X on a controller. Unpack it over this folder: settings and saves carry over.", -1,
+              &hint, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    DeleteObject(fill);
+    DeleteObject(frame);
+}
+
 // --- the window ----------------------------------------------------------------------------------------------
 
 // which half a point is in: 0 above the cut (bottom left to top right), 1 below
@@ -488,6 +619,7 @@ void Paint(HDC dc) {
         DrawTextW(mem, note.c_str(), -1, &r, DT_CENTER | DT_WORDBREAK);
     }
     DrawMenu(mem);  // the language, bottom left on the cut's dark band
+    DrawUpdate(mem);  // the version, or a newer release, top right at the cut's other end
     BitBlt(dc, 0, 0, g_cw, g_ch, mem, 0, 0, SRCCOPY);
     SelectObject(mem, old);
     DeleteDC(mem);
@@ -581,6 +713,7 @@ void PollPads() {
     }
     if (pressed & kUp) Pick(0);
     if (pressed & kDown) Pick(1);
+    if ((pressed & XINPUT_GAMEPAD_X) && g_update_shown) OpenReleasePage();
     if (pressed & XINPUT_GAMEPAD_Y) OpenMenu(true);
     else if (pressed & XINPUT_GAMEPAD_A) Launch(g_pick >= 0 ? g_pick : LoadLast());
     else if (pressed & XINPUT_GAMEPAD_B) DestroyWindow(g_hwnd);
@@ -619,8 +752,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     InvalidateRect(hwnd, nullptr, FALSE);
                 }
             }
-            // over the language box, or while its list is open, no game half lights up
-            int half = g_menu_open || InBox(LanguageBox(), x, y) ? -1 : HalfAt(x, y);
+            // over the language box or the update box, or while the list is open, no game half lights up
+            bool over_update = g_update_shown && InBox(UpdateBox(), x, y);
+            int half = g_menu_open || over_update || InBox(LanguageBox(), x, y) ? -1 : HalfAt(x, y);
             if (half != g_hover || g_pick >= 0) {
                 g_hover = half;
                 g_pick = -1;
@@ -638,6 +772,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 int i = MenuItemAt(x, y);
                 if (i >= 0) ChooseLanguage(i);
                 else OpenMenu(false);
+            } else if (g_update_shown && InBox(UpdateBox(), x, y)) {
+                OpenReleasePage();
             } else if (InBox(LanguageBox(), x, y)) {
                 OpenMenu(true);
             } else {
@@ -654,10 +790,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             if (wp == 'L') OpenMenu(true);
+            if (wp == 'U' && g_update_shown) OpenReleasePage();
             if (wp == VK_UP || wp == VK_LEFT) Pick(0);
             if (wp == VK_DOWN || wp == VK_RIGHT) Pick(1);
             if (wp == VK_RETURN || wp == VK_SPACE) Launch(Lit() >= 0 ? Lit() : LoadLast());
             if (wp == VK_ESCAPE) DestroyWindow(hwnd);
+            return 0;
+        case kUpdateFound:
+            g_update_shown = true;
+            InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED: {
             const RECT* r = reinterpret_cast<const RECT*>(lp);
@@ -742,6 +883,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int show) {
     for (int k = 0; k < 2; k++) g_light[k] = g_games[k].found ? 0.8f : 0.35f;
     ShowWindow(g_hwnd, show);
     SetTimer(g_hwnd, 1, 16, nullptr);
+    StartUpdateCheck();
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

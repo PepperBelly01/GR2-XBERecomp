@@ -107,6 +107,8 @@ Kind KindOf(uint64_t hash) {
 float Frac(uint32_t word) { return float(int32_t(word << 8)) / 2147483648.0f; }
 // the DSP's limiter on a write to memory
 float Limit(float x) { return std::clamp(x, -1.0f, 1.0f); }
+// the reverb's level (SetReverbLevel: the game's Reverb volume), scaling what it adds to the speakers
+float g_reverb_level = 1;
 
 // The XDK's I3DL2 reverb as its DSP program runs it: a 24 kHz core, delays in samples at that rate
 struct Reverb {
@@ -246,7 +248,7 @@ struct Reverb {
                 Frame(x, o);
                 for (int k = 0; k < 4; k++) held[k] = o[k] * fade;
             }
-            for (int k = 0; k < 4; k++) (*out[k])[i] = Limit((*out[k])[i] + held[k]);
+            for (int k = 0; k < 4; k++) (*out[k])[i] = Limit((*out[k])[i] + held[k] * g_reverb_level);
         }
     }
 };
@@ -496,5 +498,7 @@ void Run(float* bins, uint32_t frames) {
         }
     }
 }
+
+void SetReverbLevel(float level) { g_reverb_level = level; }
 
 }  // namespace dsp

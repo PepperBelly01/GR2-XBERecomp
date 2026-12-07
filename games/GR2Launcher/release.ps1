@@ -9,6 +9,12 @@
 #   GhostRecon2\, SummitStrike\                     each game's exe, key icons, shader compiler and C++ runtime
 param([string]$Version = 'test')
 $ErrorActionPreference = 'Stop'
+# the launcher shows its version and checks GitHub for a newer one (launcher.cpp kVersion): a release's must match
+if ($Version -ne 'test') {
+    $src = Get-Content (Join-Path $PSScriptRoot 'launcher.cpp') -Raw
+    if ($src -notmatch 'kVersion = L"([^"]+)"') { throw 'launcher.cpp has no kVersion' }
+    if ($Matches[1] -ne $Version) { throw "launcher.cpp's kVersion is $($Matches[1]), not ${Version}: set it and build again" }
+}
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $games = 'GhostRecon2', 'SummitStrike'
 $out = @{}

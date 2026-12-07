@@ -16,6 +16,7 @@
 #include <thread>
 
 #include "app/app.h"
+#include "audio/audio.h"
 #include "kernel/disc.h"
 #include "kernel/kernel.h"
 #include "kernel/exports.h"
@@ -751,6 +752,14 @@ static uint32_t Transfer(const Args& a, bool write, uint32_t pages) {
         if (done < chunk) break;
     }
     f->pos = pos + n;
+    if (!write && n && audio::SortsSounds()) {  // the memory read into now holds this file's data (sound categories)
+        for (uint32_t k = 0; k < n;) {
+            uint32_t at = pages ? R32(pages + k / 0x1000 * 8) + k % 0x1000 : buf + k;
+            uint32_t chunk = pages ? std::min(n - k, 0x1000 - k % 0x1000) : n - k;
+            audio::NoteRead(f->xbox.c_str(), at, chunk);
+            k += chunk;
+        }
+    }
     // a wave bank's first reads on each handle, how they are asked and answered (dialogue of the I-*.xwb banks heard
     // missing with its subtitle shown, Rendezvous; user, 2026-11-18)
     if (!write && f->xbox.size() > 4 && f->xbox.compare(f->xbox.size() - 4, 4, ".xwb") == 0) {
