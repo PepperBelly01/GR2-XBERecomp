@@ -762,11 +762,7 @@ KERNEL_EXPORT(246, ObReferenceObjectByHandle, 3) {
     uint32_t h = a[0];
     ObjectRef o = h == 0xFFFFFFFE ? CurrentRef() : FromHandle(h);
     if (!o) return kInvalidHandle;
-    if (!o->guest) {
-        uint32_t body = mem::AllocSystem(32);
-        Bind(o, body);
-    }
-    W32(a[2], o->guest);
+    W32(a[2], Reference(o));  // let go by ObfDereferenceObject
     return kSuccess;
 }
 
@@ -776,7 +772,10 @@ KERNEL_EXPORT(247, ObReferenceObjectByName, 5) {
     return kObjectNameNotFound;
 }
 
-KERNEL_FASTCALL(250, ObfDereferenceObject) { return 0; }
+KERNEL_FASTCALL(250, ObfDereferenceObject) {
+    Dereference(ctx.ecx);
+    return 0;
+}
 
 // timers, DPCs, interrupts
 

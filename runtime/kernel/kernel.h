@@ -134,6 +134,14 @@ void DumpThreads();  // F9: each guest thread's stack
 size_t HandleCount();
 int OpenFiles();
 int OpenHostFiles();
+// File objects the pointer table keeps (referenced, not yet let go): the status line's "held by pointer"
+int PinnedFiles();
+// ObReferenceObjectByHandle: the object's body in guest memory (made on first use), one more reference on it;
+// ObfDereferenceObject lets one go. A File no reference holds leaves the pointer table and its body is freed: its
+// handle alone keeps it open. Before, nothing let go: the game's sound streaming references each stream's file and
+// every one stayed open (112 after 16 minutes, laptop report 2026-12-08; measured 2026-12-09)
+uint32_t Reference(const ObjectRef& obj);
+void Dereference(uint32_t guest);
 uint32_t DuplicateHandle(uint32_t handle);
 ObjectRef FromPointer(uint32_t guest);  // dispatcher object in guest memory, created on first use
 void Bind(ObjectRef obj, uint32_t guest);

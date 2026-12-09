@@ -26,6 +26,7 @@ struct PtrEntry {
     uint32_t serial;
 };
 std::unordered_map<uint32_t, PtrEntry> g_by_ptr;
+std::unordered_map<uint32_t, int> g_refs;  // ObReferenceObjectByHandle's references not yet let go, by body
 uint32_t g_serial = 1;
 constexpr uint32_t kStamp = 0x4A424F4Bu;  // written into WaitListHead.Blink of objects the host tracks
 
@@ -159,6 +160,44 @@ ObjectRef FromPointer(uint32_t guest) {
     g_by_ptr[guest] = {o, serial};
     Stamp(guest, serial);
     return o;
+}
+
+int PinnedFiles() {
+    std::lock_guard<std::mutex> lock(g_ptr_lock);
+    int n = 0;
+    for (const auto& [guest, e] : g_by_ptr)
+        if (e.obj && e.obj->type == ObjType::File) n++;
+    return n;
+}
+
+uint32_t Reference(const ObjectRef& obj) {
+    std::lock_guard<std::mutex> lock(g_ptr_lock);
+    if (!obj->guest) {
+        uint32_t body = mem::AllocSystem(32);
+        obj->guest = body;
+        uint32_t serial = g_serial++;
+        g_by_ptr[body] = {obj, serial};
+        Stamp(body, serial);
+    }
+    g_refs[obj->guest]++;
+    return obj->guest;
+}
+
+void Dereference(uint32_t guest) {
+    ObjectRef drop;
+    {
+        std::lock_guard<std::mutex> lock(g_ptr_lock);
+        auto r = g_refs.find(guest);
+        if (r == g_refs.end() || --r->second > 0) return;
+        g_refs.erase(r);
+        auto it = g_by_ptr.find(guest);
+        if (it == g_by_ptr.end() || !it->second.obj || it->second.obj->type != ObjType::File) return;
+        drop = std::move(it->second.obj);
+        g_by_ptr.erase(it);
+        drop->guest = 0;
+    }
+    mem::FreeSystem(guest);
+    // drop goes out of scope here: the file closes now if the game already closed its handle
 }
 
 ObjectRef FindNamed(const std::string& name) {

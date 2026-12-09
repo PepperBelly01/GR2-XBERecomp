@@ -57,10 +57,10 @@ void Status(uint32_t frames, double seconds) {
     GetProcessHandleCount(GetCurrentProcess(), &handles);
     uint64_t vram = 0, budget = 0;
     bool gpu_known = gpu::VideoMemory(vram, budget);
-    LOGR("status: %.0f fps, guest memory %u of %u MB free, %zu guest handles, %d files open (%d host), process %llu MB, "
+    LOGR("status: %.0f fps, guest memory %u of %u MB free, %zu guest handles, %d files open (%d host, %d held by pointer), process %llu MB, "
          "%lu handles, video memory %s",
          seconds > 0 ? frames / seconds : 0.0, m.available_pages / 256, m.total_pages / 256, kernel::HandleCount(),
-         kernel::OpenFiles(), kernel::OpenHostFiles(), (unsigned long long)(pm.PrivateUsage >> 20), handles,
+         kernel::OpenFiles(), kernel::OpenHostFiles(), kernel::PinnedFiles(), (unsigned long long)(pm.PrivateUsage >> 20), handles,
          gpu_known ? (std::to_string(vram >> 20) + " of " + std::to_string(budget >> 20) + " MB").c_str() : "unknown");
 }
 
