@@ -1605,9 +1605,9 @@ void DumpRecentSound() {
         }
         char line[480];
         std::snprintf(line, sizeof line,
-                      "%08X %s%s flags %X %uch %uHz vol %.2f head %.2f bins%s | 3d %d mode %u data %d at %.1f %.1f %.1f "
+                      "%08X %s%s%s flags %X %uch %uHz vol %.2f head %.2f bins%s | 3d %d mode %u data %d at %.1f %.1f %.1f "
                       "min %.1f max %.1f att %.2f i3dl2 %.2f/%.2f | mixin %d out %08X | heard %.3f%s | %s at %.0f%%",
-                      obj, v.stream ? "stream" : "buffer", v.looping ? " loop" : "", v.flags, v.channels, v.freq, v.volume,
+                      obj, v.stream ? "stream" : "buffer", v.looping ? " loop" : "", v.paused ? " paused" : v.sync ? " held" : "", v.flags, v.channels, v.freq, v.volume,
                       v.headroom, bins.c_str(), v.is3d, v.mode, v.use_data, v.p[0], v.p[1], v.p[2], v.min_dist,
                       v.max_dist, at.on ? at.att : 1.0f, v.i3dl2_direct, v.i3dl2_room, v.mixin, v.output, loudest, v.dense ? " dense" : "",
                       audio::SoundCategoryName(SoundCategoryOf(v)), g_level[SoundCategoryOf(v)] * 100.0f);
@@ -2140,6 +2140,7 @@ BUFFER(StopEx, 4) {
 // played on one later was never heard: the player's own gunshots missing (F7 sound check: "never mixed: paused" on
 // the same sample; user, 2026-11-29)
 BUFFER(Pause, 2) {
+    NoteSound(v.obj, "pause %u%s (pos %u of %u)", a[1], v.playing ? "" : ", not playing: ignored", v.pos, v.play_len);  // F9: the game's pause
     if (!v.playing) return 0;
     v.paused = a[1] == 1;
     v.sync = a[1] == 2;
@@ -2163,8 +2164,11 @@ BUFFER(SetLoopRegion, 3) {
     v.loop_len = a[2] ? a[2] : v.play_len - a[1];
     return 0;
 }
+// DSBSTATUS_PLAYING 1, DSBSTATUS_PAUSED 2, DSBSTATUS_LOOPING 4. GR2 resumes a buffer after its pause menu only when
+// its status says PAUSED (0x2E27A0: GetStatus, test 2, then Pause(0)): without it every buffer it paused stayed paused,
+// the dialogue cut off at a pause (user, 2026-12-10)
 BUFFER(GetStatus, 2) {
-    W32(a[1], (v.playing ? 1u : 0u) | (v.playing && v.looping ? 4u : 0u));  // DSBSTATUS_PLAYING, DSBSTATUS_LOOPING
+    W32(a[1], (v.playing ? 1u : 0u) | (v.playing && v.paused ? 2u : 0u) | (v.playing && v.looping ? 4u : 0u));
     return 0;
 }
 BUFFER(GetCurrentPosition, 3) {

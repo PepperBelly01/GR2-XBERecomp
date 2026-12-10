@@ -48,6 +48,7 @@ float GameTime() {
 }  // namespace
 
 bool g_game_paused = false;  // the game clock stood still in a 3D frame: the pause menu
+bool g_in_menu = false;      // a game menu has the input (MenusFrame): the slot keys wait
 
 // once a frame (hooks.cpp, the frame limiter)
 void MenusFrame() {
@@ -81,6 +82,7 @@ void MenusFrame() {
     was_menu = menu;
     was_paused = paused;
     g_game_paused = paused;
+    g_in_menu = menu;
     input::SetGameMenu(menu);
     KeyIconsFrame(menu, paused);  // key_icons.cpp: button icons as keys while the keyboard and mouse are used
     // a left click presses A (accept) only on the highlighted item or the Accept prompt (menu_mouse.cpp), and anywhere on
@@ -112,11 +114,58 @@ void MenusFrame() {
 #include "xdk/hle.h"
 
 X86_EXTERN_FUNC(__imp__sub_00066DB0);
+bool g_manager_wrong = false;  // a menu pick on another object than [0x5D5998]: the slot keys stay off
+
 X86_FUNC(sub_00066DB0) {
+    static bool told = false;
+    if (!told) {  // the slot keys' menu manager checked against the game's own first pick
+        told = true;
+        uint32_t global = kernel::R32(0x005D5998);
+        g_manager_wrong = ctx.ecx != global;
+        LOGR("gr2: hold menu pick on %08X, [0x5D5998] = %08X%s", ctx.ecx, global, g_manager_wrong ? ": slot keys off" : "");
+    }
     constexpr uint32_t kFromRelease = 0x000680AD;  // the return address of the call at 0x67AD8
     if (X86_MEM32(ctx.esp) == kFromRelease && input::RadialMenuHeld()) {
         ctx.esp += 4 + 8;  // returns without picking (ret 8)
         return;
     }
     __imp__sub_00066DB0(ctx, base);
+}
+
+// Primary Weapon, Secondary Weapon, Grenades, Equipment (keys 1-4): take out an Inventory slot at once, no menu shown. The hold menus' pick 0x66DB0(slot, player)
+// acts on the menu open for that player, [manager + 0x40 + player * 4] (-1 none, 2 the Inventory), and the game
+// closes it after; with none open it does nothing. So the Inventory is set open for the call. The menu manager is
+// [0x5D5998] (it calls the manager's 0x680D0: GR2's 0x5B59E8 and 0x67B00).
+// The player is the keyboard's port. Slots 0-3 as the game numbers them (its D-pad handler 0x68000 maps events
+// 0x2D-0x30 to slots 1, 3, 2, 0).
+// From Ghost Recon 2 (tested there, user 2026-12-10).
+void InventoryKeysFrame(X86Context& ctx) {
+    constexpr uint32_t kManager = 0x005D5998, kPick = 0x00066DB0;
+    constexpr uint32_t kInventory = 2;
+    // the game's slots: 0 equipment (rocket launcher...), 1 primary, 2 secondary, 3 grenades (user, 2026-12-10); the keys
+    // in the order a PC game has them: Primary Weapon, Secondary Weapon, Grenades, Equipment (game_info.cpp)
+    constexpr uint32_t kSlotOfKey[4] = {1, 2, 3, 0};
+    static bool was[4] = {};
+    int port = input::KeyboardPort();
+    for (int k = 0; k < 4; k++) {
+        bool down = input::ActionHeld(uint8_t(5 + k));
+        bool press = down && !was[k];
+        was[k] = down;
+        if (!press || g_in_menu || g_manager_wrong || port < 0 || port > 3) continue;
+        uint32_t manager = kernel::R32(kManager);
+        if (!manager) continue;
+        uint32_t open_at = manager + 0x40 + uint32_t(port) * 4;
+        if (int32_t(kernel::R32(open_at)) >= 0) continue;  // a hold menu is up: it has the input
+        kernel::W32(open_at, kInventory);
+        X86Context saved = ctx;
+        ctx.ecx = manager;
+        kernel::CallGuest(ctx, kPick, {kSlotOfKey[k], uint32_t(port)});
+        ctx = saved;
+        kernel::W32(open_at, 0xFFFFFFFFu);  // as the pick leaves it
+        static bool told = false;
+        if (!told) {
+            told = true;
+            LOGR("gr2: slot key %d: Inventory slot %u taken out (manager %08X, port %d)", k + 1, kSlotOfKey[k], manager, port);
+        }
+    }
 }

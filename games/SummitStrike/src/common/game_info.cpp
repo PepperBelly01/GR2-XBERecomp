@@ -131,7 +131,7 @@ const app::GameInfo app::kGame = {
                     {"Fire", input::PadTarget::Analog, 7, {0x01, 0}},
                     {"Zoom", input::PadTarget::Button, 7, {0x02, 0}},
                     {"Reload", input::PadTarget::Analog, 0, {'R', 0}},
-                    {"Inventory", input::PadTarget::Analog, 1, {0x04, '2'}},
+                    {"Inventory", input::PadTarget::Analog, 1, {0x04, 0}},
                     {"Vision", input::PadTarget::Analog, 2, {'N', 0}},
                     {"Command / Lock / Range", input::PadTarget::Analog, 3, {'G', 0}},
                     {"Team Regroup / Gun Camera", input::PadTarget::Analog, 4, {'T', 0}},
@@ -148,7 +148,11 @@ const app::GameInfo app::kGame = {
                     {"Run", input::PadTarget::Game, 1, {0xA0, 0}},        // movement.cpp: Walk is the keys' own speed
                     {"Slow Walk", input::PadTarget::Game, 2, {0x20, 0}},
                     {"First / Third Person", input::PadTarget::Game, 3, {'P', 0}},  // camera_view.cpp
-                    {"Swap Shoulder", input::PadTarget::Game, 4, {'V', 0}}},  // the user's own set, 2026-12-02
+                    {"Swap Shoulder", input::PadTarget::Game, 4, {'V', 0}},  // the user's own set, 2026-12-02
+                    {"Primary Weapon", input::PadTarget::Game, 5, {'1', 0}},  // menus.cpp InventoryKeysFrame
+                    {"Secondary Weapon", input::PadTarget::Game, 6, {'2', 0}},
+                    {"Grenades", input::PadTarget::Game, 7, {'3', 0}},
+                    {"Equipment", input::PadTarget::Game, 8, {'4', 0}}},
     .values = {{"shoulder_offset_right", "Right Shoulder Offset", "Camera", 0.0f, 0.25f, 0.01f, 0.0f, "+%.2f m",
                 "How much further out to the right the camera sits over the right shoulder. 0 is the game's own."},
                {"shoulder_offset_left", "Left Shoulder Offset", "Camera", 0.0f, 0.25f, 0.01f, 0.0f, "+%.2f m",

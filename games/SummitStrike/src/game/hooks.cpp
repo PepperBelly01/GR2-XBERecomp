@@ -45,6 +45,7 @@ X86_FUNC(sub_0049F856) {
 
 void MouseLookFrame();  // mouse_look.cpp
 void CameraFrame(X86Context& ctx);  // camera_view.cpp
+void InventoryKeysFrame(X86Context& ctx);  // menus.cpp: keys 1-4 take out an Inventory slot
 void MenusFrame();  // menus.cpp
 void HintsFrame();  // hints.cpp
 
@@ -119,6 +120,7 @@ X86_FUNC(sub_0007F970) {
     ShadowDistance();  // Shadow Distance: the game's shadow fade distances, scaled
     MouseLookFrame();  // mouse_look.cpp: the mouse's movement for the camera
     CameraFrame(ctx);  // camera_view.cpp: first / third person and shoulder keys
+    InventoryKeysFrame(ctx);
     MenusFrame();  // menus.cpp: a game menu has the keyboard and mouse
     HintsFrame();  // hints.cpp: the hints name the keyboard's keys while it is used
     {  // a mission's world set up or let go ([0x5DA460], the world), a mark in the log: the F7 sound check's 30 s
