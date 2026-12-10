@@ -151,7 +151,7 @@ const app::GameInfo app::kGame = {
                     {"Swap Shoulder", input::PadTarget::Game, 4, {'V', 0}},  // the user's own set, 2026-12-02
                     {"Primary Weapon", input::PadTarget::Game, 5, {'1', 0}},  // menus.cpp InventoryKeysFrame
                     {"Secondary Weapon", input::PadTarget::Game, 6, {'2', 0}},
-                    {"Grenades", input::PadTarget::Game, 7, {'3', 0}},
+                    {"Explosives", input::PadTarget::Game, 7, {'3', 0}},
                     {"Equipment", input::PadTarget::Game, 8, {'4', 0}}},
     .values = {{"shoulder_offset_right", "Right Shoulder Offset", "Camera", 0.0f, 0.25f, 0.01f, 0.0f, "+%.2f m",
                 "How much further out to the right the camera sits over the right shoulder. 0 is the game's own."},

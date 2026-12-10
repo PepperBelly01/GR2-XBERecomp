@@ -132,7 +132,7 @@ X86_FUNC(sub_00066790) {
     __imp__sub_00066790(ctx, base);
 }
 
-// Primary Weapon, Secondary Weapon, Grenades, Equipment (keys 1-4): take out an Inventory slot at once, no menu shown. The hold menus' pick 0x66790(slot, player)
+// Primary Weapon, Secondary Weapon, Explosives, Equipment (keys 1-4): take out an Inventory slot at once, no menu shown. The hold menus' pick 0x66790(slot, player)
 // acts on the menu open for that player, [manager + 0x40 + player * 4] (-1 none, 2 the Inventory), and the game
 // closes it after; with none open it does nothing. So the Inventory is set open for the call. The menu manager is
 // [0x5B59E8] (it calls the manager's 0x67B00; the same object 0x66790 was called on, 0x0096BAC0 in the test log).
@@ -142,8 +142,8 @@ X86_FUNC(sub_00066790) {
 void InventoryKeysFrame(X86Context& ctx) {
     constexpr uint32_t kManager = 0x005B59E8, kPick = 0x00066790;
     constexpr uint32_t kInventory = 2;
-    // the game's slots: 0 equipment (rocket launcher...), 1 primary, 2 secondary, 3 grenades (user, 2026-12-10); the keys
-    // in the order a PC game has them: Primary Weapon, Secondary Weapon, Grenades, Equipment (game_info.cpp)
+    // the game's slots: 0 equipment (rocket launcher...), 1 primary, 2 secondary, 3 explosives: grenades and more (user, 2026-12-10); the keys
+    // in the order a PC game has them: Primary Weapon, Secondary Weapon, Explosives, Equipment (game_info.cpp)
     constexpr uint32_t kSlotOfKey[4] = {1, 2, 3, 0};
     static bool was[4] = {};
     int port = input::KeyboardPort();

@@ -3,7 +3,7 @@
 ## New
 
 ### Weapon keys
-- **Keys 1 to 4 take out your gear directly** - <kbd>1</kbd> primary weapon, <kbd>2</kbd> secondary weapon, <kbd>3</kbd> grenades, <kbd>4</kbd> equipment (such as the recoilless rifle). Rebindable in the overlay (<kbd>F10</kbd>) as Primary Weapon, Secondary Weapon, Grenades and Equipment. The Inventory menu is still accessible using the middle mouse button.
+- **Keys 1 to 4 take out your gear directly** - <kbd>1</kbd> primary weapon, <kbd>2</kbd> secondary weapon, <kbd>3</kbd> explosives, <kbd>4</kbd> equipment (such as the recoilless rifle). Rebindable in the overlay (<kbd>F10</kbd>) as Primary Weapon, Secondary Weapon, Explosives and Equipment. The Inventory menu is still accessible using the middle mouse button.
 
 ## Fixed
 
