@@ -67,6 +67,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble. The controller plays as on the original Xbox.
 
 ### Split Screen
+- **Third Person in Split Screen** - Gives every player the over the shoulder view, where the original games only allow first person. Off by default, in the overlay's camera settings; <kbd>P</kbd> switches the keyboard player's view on its own.
 - **Input Devices** - Choose each player's devices (Players 1 to 4) in the Controller tab: a controller, the keyboard and mouse, or both. The keyboard and mouse can be given to any player.
 - **Wide split views** - Two, three and four player views widen to the chosen aspect ratio instead of stretching.
 - **Per player prompts** - Button prompts show the keys for the keyboard player and the controller's buttons for everyone else, the pause menu following whoever opened it.

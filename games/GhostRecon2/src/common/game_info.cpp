@@ -197,7 +197,11 @@ const app::GameInfo app::kGame = {
                 "The echo of the surroundings on every sound. 100% is the game's own."},
                // the console's language (Language, top of the file): the disc has text, voices and videos in each
                {"language", "Language", "General", 0.0f, 4.0f, 1.0f, 0.0f, nullptr,
-                "The game's language: text, voices and videos. Takes effect the next start.", false, kLanguageNames}},
+                "The game's language: text, voices and videos. Takes effect the next start.", false, kLanguageNames},
+               // camera_view.cpp: the game keeps split screen in first person
+               {"split_third_person", "Third Person in Split Screen", "Camera", 0.0f, 1.0f, 1.0f, 0.0f, nullptr,
+                "Every player in split screen starts in third person; First / Third Person switches the keyboard "
+                "player's view. Off is the game's own: first person only.", true}},
     .language = Language,
     .sound_category = SoundCategory,
     .sound_level = SoundLevel,

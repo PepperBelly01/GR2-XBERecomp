@@ -11,6 +11,13 @@
 // out again when the soldier's state changes (+0x188 the last left flag, +0x189, +0x18A): +0x188 is spoiled for a
 // few frames after a swap so it does. The overlay's Shoulder Offsets, Camera Height and Camera Distance add to the
 // right, up and back offsets the same way.
+//
+// Third person in split screen (value 15, off by default): each local player has a camera of their own, kept in
+// [[0x5DA460]+0x2F0][0-3], with their view at +0x54 (0 first person, 1 third) and +0x58 / +0x5C (the one shown, the one
+// before). The game holds split screen to first person in two places: the camera's creation (0x236B00, with more than
+// one local player 0 instead of the profile's setting) and the view message (0x238EB0, 0x6F ignored then). The
+// developers' "resetCameraView" (0x236AB0) puts all four in third person with 0x234F00(1): the same is done here for
+// each camera made in split screen, unless the server's rules say FirstPersonOnly.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -30,6 +37,84 @@ constexpr uint32_t kCameraRight = 0x005AD95C;  // float: the third person camera
 constexpr uint32_t kCameraUp = 0x005AD960;     // float: the third person camera's offset up (0.36)
 bool g_left = false;                            // over the left shoulder
 int g_redo = 0;                                 // frames the camera is made to work its place out again
+constexpr size_t kSplitThird = 15;              // game_info.cpp values: Third Person in Split Screen
+bool g_new_camera[4] = {};                      // made by the game since the last frame, its view not looked at yet
+
+// a guest method, no arguments kept from the caller's registers
+uint32_t ThisCall(X86Context& ctx, uint32_t obj, uint32_t fn, std::initializer_list<uint32_t> args = {}) {
+    X86Context saved = ctx;
+    ctx.ecx = obj;
+    uint32_t r = kernel::CallGuest(ctx, fn, args);
+    ctx = saved;
+    return r;
+}
+uint32_t Method(X86Context& ctx, uint32_t obj, uint32_t slot) {
+    return ThisCall(ctx, obj, kernel::R32(kernel::R32(obj) + slot));
+}
+
+// split screen, and the server's rules (0x5B75FC's, as 0x238EB0 reads them) allow third person
+bool SplitThirdAllowed(X86Context& ctx) {
+    uint32_t game = kernel::R32(0x005B75FC);
+    if (!game || int(Method(ctx, game, 0x1E4)) <= 1) return false;  // local players
+    if (Method(ctx, game, 0x8C) & 0xFF) {                           // multiplayer
+        uint32_t rules = Method(ctx, game, 0x1AC);
+        if (rules && ((kernel::R32(rules + 0xBC) >> 18) & 1)) return false;  // FirstPersonOnly
+    }
+    return true;
+}
+
+// player i's camera, 0 without one or without a soldier
+uint32_t PlayerCamera(int i) {
+    uint32_t world = kernel::R32(0x005DA460), list = world ? kernel::R32(world + 0x2F0) : 0;
+    uint32_t cam = list && i >= 0 && i < 4 ? kernel::R32(list + i * 4) : 0;
+    return cam && kernel::R32(cam) ? cam : 0;
+}
+
+void SetView(X86Context& ctx, uint32_t cam, uint32_t view) {
+    ThisCall(ctx, cam, 0x00234F00, {view});
+    kernel::W32(cam + 0x5C, view);  // what a respawn goes back to
+}
+
+// each frame: the cameras made since the last put in third person, all of them when the setting changes
+void SplitScreenViews(X86Context& ctx) {
+    static bool on_was = app::Value(kSplitThird) != 0;
+    bool on = app::Value(kSplitThird) != 0, changed = on != on_was;
+    bool made = g_new_camera[0] || g_new_camera[1] || g_new_camera[2] || g_new_camera[3];
+    on_was = on;
+    if (!changed && !(on && made)) return;
+    if (!SplitThirdAllowed(ctx)) {
+        // one player: nothing to do, a new camera keeps waiting only while the players are still joining
+        static int waited = 0;
+        if (made && ++waited > 300) {
+            waited = 0;
+            for (bool& n : g_new_camera) n = false;
+        }
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        uint32_t cam = PlayerCamera(i);
+        if (!cam || !(changed || g_new_camera[i])) continue;
+        uint32_t view = kernel::R32(cam + 0x54);
+        if (view > 1) {  // the death or a scripted camera: once it is over
+            g_new_camera[i] = on;
+            continue;
+        }
+        g_new_camera[i] = false;
+        if (view != uint32_t(on)) SetView(ctx, cam, on);
+        LOGR("gr2: split screen: player %d's camera %08X: view %u -> %u", i + 1, cam, view, kernel::R32(cam + 0x54));
+    }
+}
+
+// First / Third Person in split screen with the setting on: the keyboard player's camera, switched as the game does
+bool ToggleSplitView(X86Context& ctx) {
+    if (app::Value(kSplitThird) == 0 || !SplitThirdAllowed(ctx)) return false;
+    int port = input::KeyboardPort();
+    uint32_t cam = PlayerCamera(port);
+    uint32_t view = cam ? kernel::R32(cam + 0x54) : 2;
+    if (view <= 1) SetView(ctx, cam, 1 - view);
+    LOGR("gr2: split screen: player %d's view %u -> %u", port + 1, view, cam ? kernel::R32(cam + 0x54) : view);
+    return true;
+}
 
 }  // namespace
 
@@ -38,11 +123,14 @@ void CameraFrame(X86Context& ctx) {
     static bool view_was = false, shoulder_was = false;
     bool view = input::ActionHeld(kViewAction), shoulder = input::ActionHeld(kShoulderAction);
     if (view && !view_was) {
-        X86Context saved = ctx;
-        kernel::CallGuest(ctx, kToggleCameraView, {});
-        ctx = saved;
-        LOGR("gr2: camera view toggled");
+        if (!ToggleSplitView(ctx)) {
+            X86Context saved = ctx;
+            kernel::CallGuest(ctx, kToggleCameraView, {});
+            ctx = saved;
+            LOGR("gr2: camera view toggled");
+        }
     }
+    SplitScreenViews(ctx);
     if (shoulder && !shoulder_was) {
         g_left = !g_left;
         LOGR("gr2: camera over the %s shoulder", g_left ? "left" : "right");
@@ -82,6 +170,14 @@ void CameraFrame(X86Context& ctx) {
     put(kCameraBack, back);
     put(kCameraUp, up);
     if (g_redo > 0) g_redo--;
+}
+
+// a player's camera made (thiscall, the player's index and another number)
+X86_EXTERN_FUNC(__imp__sub_00236B00);
+X86_FUNC(sub_00236B00) {
+    uint32_t player = X86_MEM32(ctx.esp + 4) & 0xFF;
+    __imp__sub_00236B00(ctx, base);
+    if (player < 4) g_new_camera[player] = true;
 }
 
 // the over the shoulder camera's set up

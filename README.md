@@ -58,6 +58,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - **Mouse Look** - Raw mouse input that turns the view directly, with separate horizontal and vertical sensitivity, inverted axes and a zoom sensitivity.
 - **Rebindable Keys** - Two keys or mouse buttons per action. Button prompts in the menus and in play, and the hints and training texts, name the keys you have bound.
 - **Movement** - Run (<kbd>Shift</kbd>) and Slow Walk (<kbd>Space</kbd>) beside the normal walk, Run as Hold or Toggle.
+- **Weapon Keys** - <kbd>1</kbd> to <kbd>4</kbd> take out the primary weapon, secondary weapon, explosives and equipment at once, without the Inventory menu (still on the middle mouse button).
 - **Hold Menus** - Reload, Vision and Command open their menus when held, and the mouse points at the choice.
 - **Clickable Menus** - The menus, Equipment Setup and the profile name entry work with the mouse and keyboard. A left click skips a mission's opening cutscene.
 - **Menu Keys** - <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys move through the menus, <kbd>Q</kbd> and <kbd>E</kbd> turn the pages, and the page tabs show them.
@@ -66,6 +67,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble. The controller plays as on the original Xbox.
 
 ### Split Screen
+- **Third Person in Split Screen** - Gives every player the over the shoulder view, where the original games only allow first person. Off by default, in the overlay's camera settings; <kbd>P</kbd> switches the keyboard player's view on its own.
 - **Input Devices** - Choose each player's devices (Players 1 to 4) in the Controller tab: a controller, the keyboard and mouse, or both. The keyboard and mouse can be given to any player.
 - **Wide split views** - Two, three and four player views widen to the chosen aspect ratio instead of stretching.
 - **Per player prompts** - Button prompts show the keys for the keyboard player and the controller's buttons for everyone else, the pause menu following whoever opened it.
