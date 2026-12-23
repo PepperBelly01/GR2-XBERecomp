@@ -4,6 +4,8 @@ An unofficial native PC port of the original Xbox versions of Tom Clancy's Ghost
 
 This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
 
+<a href="https://recomplauncher.com/game/gr2-xberecomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 > [!NOTE]
 > This project does not include any game assets. You must provide the files from your own legally acquired copies of the games to install or build.
 
@@ -15,6 +17,12 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 - Found a bug? Open the Settings overlay (<kbd>F10</kbd>) and click **Bug Report**: it puts a zip with the game's logs, settings and newest crash dump on your Desktop (your Windows user name is taken out of the logs) and opens the project's GitHub issue page. Attach the zip there and say what happened. After a crash, the game offers to make the report itself.
 - **Quit Game** in the Settings overlay closes the game (click it twice to confirm).
 - Ghost Recon 2 shows its blood effects when the Summit Strike disc is in `assets` too (the **Blood** option).
+
+### Command line
+
+- `GR2Launcher.exe --play gr2 --game="D:\Games\Ghost Recon 2.iso"` starts a game without the launcher's window, from a copy anywhere on your PC (`summitstrike` for Summit Strike). Without `--game` it uses the `assets` folder.
+- `GR2Launcher.exe --prepare --gr2="<copy>" --summitstrike="<copy>"` compiles the games' code ahead, without a window. Give one copy or both. With both, Ghost Recon 2 takes its blood effects from that Summit Strike copy.
+- With RecompLauncher, everything the games write goes in the `recompdata` folder: saves in `<Game>\hdd`, logs in `logs`, the compiled code in `<Game>`, and `settings.toml`.
 
 ## Features
 
