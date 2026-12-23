@@ -4,6 +4,7 @@
 # the player's PC at its first start, from their own disc, by the shared compiler folder.
 #
 #   GR2Launcher.exe, README.md, THIRD_PARTY.txt     the launcher (and the C++ runtime it needs)
+#   recomplauncher.json                             how RecompLauncher sets up and starts the games
 #   assets\                                         empty: the player's discs (.iso) or extracted folders go here
 #   compiler\                                       shared: the recompiler, both games' .lib, their configs
 #   GhostRecon2\, SummitStrike\                     each game's exe, key icons, shader compiler and C++ runtime
@@ -40,7 +41,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force "$stage\assets", "$stage\compiler\config" | Out-Null
 
 # the launcher
-Copy-Item $launcher, "$root\games\GR2Launcher\README.md", "$root\THIRD_PARTY.txt" $stage
+Copy-Item $launcher, "$root\games\GR2Launcher\README.md", "$root\recomplauncher.json", "$root\THIRD_PARTY.txt" $stage
 Copy-Item $runtime[0], $runtime[1] $stage
 
 # the compiler: GhostRecon2's (both have the same recompiler, XDK layouts and headers), without its work folder (the
