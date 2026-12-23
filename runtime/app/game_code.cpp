@@ -130,11 +130,13 @@ std::vector<Image> Images() {
     return images;
 }
 
-fs::path WorkDir(const Image& image) { return CompilerDir() / "work" / image.exe; }
-fs::path CodeDll(const Image& image) { return ExeDir() / (image.exe + L".dll"); }
+fs::path WorkDir(const Image& image) {
+    return (LauncherData().empty() ? CompilerDir() : DataDir()) / "work" / image.exe;
+}
+fs::path CodeDll(const Image& image) { return DataDir() / (image.exe + L".dll"); }
 fs::path StampFile(const Image& image) { return WorkDir(image) / "built.txt"; }
 std::wstring Quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
-fs::path CompileLog() { return ExeDir() / "logs" / "compile.log"; }
+fs::path CompileLog() { return LogDir() / "compile.log"; }
 
 // keeps the failed step for the message the player sees; false, to return
 bool RecordFailure(const std::wstring& what) {
@@ -755,7 +757,65 @@ bool BuildWithWindow(std::vector<Target>& targets) {
     return ok && g_start;
 }
 
+// a line for the program that started this one (--prepare)
+void Say(const std::wstring& line) {
+    int length = WideCharToMultiByte(CP_UTF8, 0, line.data(), int(line.size()), nullptr, 0, nullptr, nullptr);
+    std::string text(size_t(length), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, line.data(), int(line.size()), text.data(), length, nullptr, nullptr);
+    text += '\n';
+    DWORD written = 0;
+    WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), text.data(), DWORD(text.size()), &written, nullptr);
+}
+
+// the build with its progress as lines instead of a window; a line at least each minute shows it is at work
+bool BuildWithLines(std::vector<Target>& targets) {
+    if (std::wstring blocker = Blocker(targets); !blocker.empty()) return RecordFailure(blocker);
+    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    bool ok = false;
+    std::atomic<bool> done{false};
+    std::thread worker([&] {
+        ok = Build(targets);
+        done = true;
+    });
+    std::wstring last;
+    for (int64_t said = 0; !done; Sleep(200)) {
+        std::wstring text = StageText();
+        if (std::wstring left = TimeLeftText(); !left.empty()) text += L". " + left;
+        if (text == last && NowMs() - said < 60000) continue;
+        wchar_t fraction[16];
+        swprintf(fraction, 16, L"%.2f", std::min(Fraction(), 0.99f));
+        Say(std::wstring(L"progress ") + fraction + L" " + text);
+        last = text;
+        said = NowMs();
+    }
+    worker.join();
+    SetThreadExecutionState(ES_CONTINUOUS);
+    if (ok) g_progress.stage = Stage::Ready;
+    return ok;
+}
+
 }  // namespace
+
+int PrepareOnly() {
+    if (Argument(L"--game").empty()) {
+        Say(L"Choose your copy of the game, then try again.");
+        return 1;
+    }
+    GameFiles game;
+    std::wstring why;
+    if (!FindGame(game, &why)) {
+        std::wstring input = Argument(L"--input");  // what the starting program calls this copy
+        Say(input.empty() ? why : L"wrong-input " + input + L" " + why);
+        return 1;
+    }
+    if (!PrepareGameCode(game)) {
+        if (std::wstring tail = CompileLogTail(); !tail.empty()) Say(tail);
+        Say(L"Preparing the game failed. " + g_failure);
+        return 1;
+    }
+    Say(g_progress.stage == Stage::Ready ? L"progress 1 Ready to play" : L"progress 1 Already built");
+    return 0;
+}
 
 bool PrepareGameCode(const GameFiles& game) {
     // one build at a time: a second copy of the game started meanwhile waits for it, then finds the DLL current
@@ -765,12 +825,13 @@ bool PrepareGameCode(const GameFiles& game) {
     std::vector<Image> images = Images();
     std::vector<Target> stale = StaleTargets(game, images);
     for (const Target& target : stale) LOGR("Game code: building %ls.dll", target.image->exe.c_str());
-    bool built = stale.empty() || BuildWithWindow(stale);
+    bool built = stale.empty() || (Preparing() ? BuildWithLines(stale) : BuildWithWindow(stale));
     ReleaseMutex(lock);
     CloseHandle(lock);
     if (!built) return false;
     for (const Image& image : images)
         if (image.xbe == IMAGE_XBE && dispatch::Load(CodeDll(image))) return true;
+    if (Preparing()) return RecordFailure(L"The game's code could not be loaded.");
     MessageBoxW(nullptr, L"The game's code could not be loaded, see the log in the logs folder.", kGame.title,
                 MB_ICONERROR);
     return false;

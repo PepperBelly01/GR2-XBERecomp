@@ -50,7 +50,7 @@ void BloodInit() {
         LOGR("blood: no Summit Strike disc in assets, no blood");
         return;
     }
-    fs::path out = app::ExeDir() / "overrides" / "effects";
+    fs::path out = app::DataDir() / "overrides" / "effects";
     std::error_code ec;
     fs::create_directories(out, ec);
     int copied = 0;

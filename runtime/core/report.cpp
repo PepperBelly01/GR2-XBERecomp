@@ -146,7 +146,7 @@ fs::path Desktop() {
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &p))) dir = p;
     CoTaskMemFree(p);
     std::error_code ec;
-    return !dir.empty() && fs::is_directory(dir, ec) ? dir : app::ExeDir();
+    return !dir.empty() && fs::is_directory(dir, ec) ? dir : app::DataDir();
 }
 
 // Windows' own tar (Windows 10 1803 and later) writes zip archives; false without it
@@ -188,7 +188,7 @@ bool Create() {
     fs::create_directories(work, ec);
 
     // the logs kept, oldest run last; the oldest one's time bounds which crash dump belongs to them
-    fs::path logs = app::ExeDir() / "logs";
+    fs::path logs = app::LogDir();
     fs::file_time_type oldest = fs::file_time_type::max();
     int copied = 0;
     for (const auto& e : fs::directory_iterator(logs, ec))
@@ -197,14 +197,14 @@ bool Create() {
             if (e.path().filename().string().rfind(app::kGame.log, 0) == 0) oldest = std::min(oldest, e.last_write_time(ec));
             copied++;
         }
-    fs::path settings = app::SharedDir() / app::kGame.settings;
+    fs::path settings = app::SettingsFile();
     CopyText(settings, work / settings.filename());
 
     // the newest crash dump from these runs (it holds the crashed program's memory, not only the game's: said in the
     // overlay and the crash box)
     fs::path dump;
     fs::file_time_type dump_time = oldest;
-    for (const auto& e : fs::directory_iterator(app::ExeDir() / "CrashDumps", ec))
+    for (const auto& e : fs::directory_iterator(app::DataDir() / "CrashDumps", ec))
         if (e.path().extension() == ".dmp" && e.last_write_time(ec) >= dump_time) {
             dump = e.path();
             dump_time = e.last_write_time(ec);
