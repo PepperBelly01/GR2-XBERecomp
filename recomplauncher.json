@@ -34,7 +34,8 @@
       "console": "xbox",
       "args": ["--play", "gr2", "--game={input:gr2}"],
       "inputs": ["gr2"],
-      "saves": ["{data}/GhostRecon2/hdd/E", "{data}/GhostRecon2/hdd/save_owners.txt"]
+      "saves": ["{data}/GhostRecon2/hdd/E", "{data}/GhostRecon2/hdd/save_owners.txt"],
+      "opens": "game"
     },
     {
       "id": "summitstrike",
@@ -42,7 +43,8 @@
       "console": "xbox",
       "args": ["--play", "summitstrike", "--game={input:summitstrike}"],
       "inputs": ["summitstrike"],
-      "saves": ["{data}/SummitStrike/hdd/E", "{data}/SummitStrike/hdd/save_owners.txt"]
+      "saves": ["{data}/SummitStrike/hdd/E", "{data}/SummitStrike/hdd/save_owners.txt"],
+      "opens": "game"
     }
   ],
   "config": [{"id": "main", "format": "toml", "file": [{"path": "{data}/settings.toml"}]}],
