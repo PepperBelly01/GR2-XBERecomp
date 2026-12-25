@@ -7,6 +7,7 @@
 #endif
 #include <windows.h>
 #include <dbghelp.h>
+#include <shellapi.h>
 #include <timeapi.h>
 
 #include <algorithm>
@@ -15,7 +16,9 @@
 #include <csignal>
 #include <cstdio>
 #include <cwchar>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include <imgui.h>
 #include <backends/imgui_impl_win32.h>
@@ -65,7 +68,7 @@ LONG WINAPI WriteCrashDump(EXCEPTION_POINTERS* e) {
         }
         kernel::LogGuestStack(*t->ctx, 256);
     }
-    auto dir = ExeDir() / "CrashDumps";
+    auto dir = DataDir() / "CrashDumps";
     CreateDirectoryW(dir.c_str(), nullptr);
     SYSTEMTIME t;
     GetLocalTime(&t);
@@ -83,7 +86,7 @@ LONG WINAPI WriteCrashDump(EXCEPTION_POINTERS* e) {
     logx::Flush();
     // once: the report zip for a GitHub issue, the player's choice (core/report.cpp)
     static std::atomic<bool> asked{false};
-    if (!asked.exchange(true)) {
+    if (!Preparing() && !asked.exchange(true)) {
         if (g_hwnd) ShowWindow(g_hwnd, SW_MINIMIZE);  // a borderless window on top would hide the box
         std::wstring text = std::wstring(kGame.short_title) +
                             L" crashed.\n\nMake a bug report? A zip with the logs and the crash dump goes on your Desktop "
@@ -248,6 +251,61 @@ std::filesystem::path SharedDir() {
     return dir;
 }
 
+std::filesystem::path LauncherData() {
+    static const std::filesystem::path dir = [] {
+        std::wstring value(32768, L'\0');
+        value.resize(GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", value.data(), DWORD(value.size())));
+        return std::filesystem::path(value);
+    }();
+    return dir;
+}
+
+std::filesystem::path DataDir() {
+    static const std::filesystem::path dir = [] {
+        if (LauncherData().empty()) return ExeDir();
+        namespace fs = std::filesystem;
+        fs::path data = LauncherData() / kGame.name;
+        std::error_code ec;
+        fs::create_directories(data / "textures" / "replacement", ec);
+        // the key icons a release has beside the exe: the game adds its own to them
+        fs::copy(ExeDir() / "textures", data / "textures", fs::copy_options::recursive | fs::copy_options::update_existing, ec);
+        return data;
+    }();
+    return dir;
+}
+
+std::filesystem::path LogDir() { return (LauncherData().empty() ? ExeDir() : LauncherData()) / "logs"; }
+
+namespace {
+
+const std::vector<std::wstring>& Arguments() {
+    static const std::vector<std::wstring> all = [] {
+        int count = 0;
+        wchar_t** list = CommandLineToArgvW(GetCommandLineW(), &count);
+        std::vector<std::wstring> out(list, list + count);
+        LocalFree(list);
+        return out;
+    }();
+    return all;
+}
+
+}  // namespace
+
+std::wstring Argument(const wchar_t* name) {
+    const auto& all = Arguments();
+    std::wstring with_value = std::wstring(name) + L"=";
+    for (size_t i = 1; i < all.size(); i++) {
+        if (all[i].rfind(with_value, 0) == 0) return all[i].substr(with_value.size());
+        if (all[i] == name && i + 1 < all.size()) return all[i + 1];
+    }
+    return {};
+}
+
+bool Preparing() {
+    static const bool on = std::find(Arguments().begin(), Arguments().end(), L"--prepare") != Arguments().end();
+    return on;
+}
+
 int Instance() {
     static const int n = [] {
         const wchar_t* p = std::wcsstr(GetCommandLineW(), L"--instance");
@@ -318,15 +376,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool relaunched = std::wcsstr(GetCommandLineW(), L"--relaunched") != nullptr;
     std::string log = app::kGame.log;
     if (app::Instance() > 1) log += "-" + std::to_string(app::Instance());
-    logx::Init((app::ExeDir() / "logs").string(), log, relaunched);
+    if (app::Preparing()) log = "prepare";
+    logx::Init(app::LogDir().string(), log, relaunched);
     app::Load();
-    if (app::kGame.init) app::kGame.init();
+    if (app::kGame.init && !app::Preparing()) app::kGame.init();
     if (relaunched && !logx::kVerbose) LOGR("Relaunched: %s", IMAGE_XBE);
     else app::LogSystem();
     // the C runtime's FILE limit, 512 by default: a long session that ran out would fail to load textures and to
     // write saves (a player's "maximum number of saved games" in GR2, 2026-12-06). 8192 is its highest.
     if (int n = _setmaxstdio(8192); n != 8192) LOGR("files: open file limit stays %d", _getmaxstdio());
 
+    if (app::Preparing()) return app::PrepareOnly();
     app::GameFiles game;
     if (!app::FindGame(game)) return 1;
     if (!app::PrepareGameCode(game)) return 1;
@@ -379,7 +439,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     std::wstring hdd = app::Instance() > 1 ? L"hdd" + std::to_wstring(app::Instance()) : L"hdd";
     if (app::Instance())
         SetWindowTextW(app::g_hwnd, (std::wstring(app::kGame.title) + L" [" + std::to_wstring(app::Instance()) + L"]").c_str());
-    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::ExeDir() / hdd).string())) {
+    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::DataDir() / hdd).string())) {
         MessageBoxW(app::g_hwnd, L"The game failed to start, see the log in the logs folder.", app::kGame.short_title,
                     MB_ICONERROR);
         return 1;

@@ -56,10 +56,14 @@ bool ReadHostFile(const fs::path& path, std::vector<uint8_t>& out) {
 }
 
 // assets and the folders in it (one assets folder for several games: each extracted in its own folder), and the disc
-// images in any of them, each sorted
-void AssetCopies(std::vector<fs::path>& dirs, std::vector<fs::path>& isos) {
-    fs::path assets = FindAssets();
+// images in any of them, each sorted; the one copy named with option instead, when it is
+void AssetCopies(std::vector<fs::path>& dirs, std::vector<fs::path>& isos, const wchar_t* option) {
     std::error_code ec;
+    if (fs::path copy = Argument(option); !copy.empty()) {
+        (fs::is_directory(copy, ec) ? dirs : isos).push_back(copy);
+        return;
+    }
+    fs::path assets = FindAssets();
     if (!assets.empty()) {
         dirs.push_back(assets);
         for (auto& e : fs::directory_iterator(assets, ec))
@@ -99,7 +103,7 @@ std::string Sha1(const std::vector<uint8_t>& data) {
 
 bool FindOtherGame(uint32_t title_id, fs::path& dir, fs::path& iso) {
     std::vector<fs::path> dirs, isos;
-    AssetCopies(dirs, isos);
+    AssetCopies(dirs, isos, L"--other-game");
     std::vector<uint8_t> xbe;
     for (const fs::path& d : dirs)
         if (ReadHostFile(d / IMAGE_XBE, xbe) && TitleIdOf(xbe) == title_id) {
@@ -126,15 +130,29 @@ bool ReadOtherGameFile(const fs::path& dir, const fs::path& iso, const char* pat
     return ReadHostFile(dir / path, out);
 }
 
-bool FindGame(GameFiles& game) {
+bool FindGame(GameFiles& game, std::wstring* why) {
+    auto refuse = [&](const std::wstring& text) {
+        if (why) *why = text;
+        else MessageBoxW(nullptr, text.c_str(), kGame.short_title, MB_ICONERROR);
+        return false;
+    };
+    const fs::path copy = Argument(L"--game");
+    const std::wstring wanted = kGame.title;
+    try {
+        (void)copy.string();  // the log and the kernel's files take paths in the system's code page
+    } catch (const std::system_error&) {
+        return refuse(L"The path to your copy has letters the game cannot read. Move it to a folder with plain letters "
+                      L"in its name, then choose it again.");
+    }
     std::vector<fs::path> dirs, isos;
-    AssetCopies(dirs, isos);
+    AssetCopies(dirs, isos, L"--game");
 
     // the first copy with this xbe wins, the extracted files before any image; another release is kept to offer,
     // another game (its own title id) passed over
     GameFiles other;
     std::unique_ptr<kernel::Disc> other_disc;
     fs::path other_name;
+    bool another_game = false;
     auto consider = [&](const fs::path& dir, const fs::path& name, std::vector<uint8_t> xbe,
                         std::unique_ptr<kernel::Disc> disc) {
         std::string sha = Sha1(xbe);
@@ -143,6 +161,7 @@ bool FindGame(GameFiles& game) {
             uint32_t id = TitleIdOf(xbe);
             if (id != kGame.title_id) {
                 LOGR("Game: %s in %s is another game (title id %08X)", IMAGE_XBE, name.string().c_str(), id);
+                another_game = true;
                 return false;
             }
         }
@@ -178,9 +197,11 @@ bool FindGame(GameFiles& game) {
     }
 
     if (other_name.empty()) {
-        MessageBoxW(nullptr, kGame.missing, kGame.short_title, MB_ICONERROR);
-        return false;
+        if (copy.empty()) return refuse(kGame.missing);
+        if (another_game) return refuse(L"This copy is another game. Choose " + wanted + L".");
+        return refuse(L"This is not an Xbox disc image (.iso), or a folder with the game's default.xbe in it.");
     }
+    if (why) return refuse(L"This is a different release of " + wanted + L" than this port was made from.");
     std::wstring text = other_name.filename().wstring() +
                         L" is a different release of the game than this build was made from, and will most likely "
                         L"crash.\n\nStart it anyway?";

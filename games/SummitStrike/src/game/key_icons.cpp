@@ -174,7 +174,7 @@ bool PngEncoder(CLSID& out) {
     return false;
 }
 
-fs::path PackDir() { return app::ExeDir() / "textures" / "replacement"; }
+fs::path PackDir() { return app::DataDir() / "textures" / "replacement"; }
 fs::path Source() { return PackDir() / "@kbsrc" / (std::string(kStem) + "_source.png"); }
 
 // the atlas at 4x with the buttons drawn as keys (keys[i] for kButtons[i], 0 left as the game's) into group

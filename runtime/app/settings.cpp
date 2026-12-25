@@ -23,11 +23,11 @@
 
 namespace app {
 
+std::filesystem::path SettingsFile() { return (LauncherData().empty() ? SharedDir() : LauncherData()) / kGame.settings; }
+
 namespace {
 
 const char* kModes[] = {"fullscreen", "borderless", "windowed"};
-
-std::filesystem::path File() { return SharedDir() / kGame.settings; }
 
 // "Move Forward" as move_forward
 std::string KeySlug(const char* name) {
@@ -115,7 +115,7 @@ void Load() {
     g_defaults = s;
     toml::table t;
     try {
-        t = toml::parse_file(File().string());
+        t = toml::parse_file(SettingsFile().string());
     } catch (...) {
         ApplyKeys();
         return;
@@ -263,13 +263,13 @@ toml::table Table() {
 
 // written beside the real file and renamed over it, so a crash mid save keeps the old settings
 void Save() {
-    std::filesystem::path tmp = File();
+    std::filesystem::path tmp = SettingsFile();
     tmp += ".tmp";
     toml::table t = Table();
     // settings another game sharing this file keeps (SharedDir: one settings.toml for a launcher's games), and any
     // this game does not know, are kept as they are
     try {
-        toml::table old = toml::parse_file(File().string());
+        toml::table old = toml::parse_file(SettingsFile().string());
         for (auto&& [key, node] : old)
             if (!t.contains(key.str())) node.visit([&](auto&& v) { t.insert(key, v); });
     } catch (...) {
@@ -277,7 +277,7 @@ void Save() {
     std::ofstream f(tmp);
     f << t << "\n";
     f.close();
-    if (f) MoveFileExW(tmp.c_str(), File().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (f) MoveFileExW(tmp.c_str(), SettingsFile().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
 void LogSettings() {

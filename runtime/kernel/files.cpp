@@ -241,17 +241,20 @@ std::string ReadCString(uint32_t va, size_t max) {
 
 // the extracted game is the disc: read only, as the DVD is. Titles that write to D: (Ghost Recon 2 writes a debug
 // d:\memory.log) fail as on the console instead of changing the player's game files.
-static std::string g_game_dir;
-static bool InGameFolder(const std::string& host) {
-    if (g_game_dir.empty() || host.size() < g_game_dir.size()) return false;
-    return _strnicmp(host.c_str(), g_game_dir.c_str(), g_game_dir.size()) == 0 &&
-           (host.size() == g_game_dir.size() || host[g_game_dir.size()] == '\\' || host[g_game_dir.size()] == '/');
+static std::string g_game_dir, g_data_dir;
+static bool InFolder(const std::string& host, const std::string& dir) {
+    if (dir.empty() || host.size() < dir.size()) return false;
+    return _strnicmp(host.c_str(), dir.c_str(), dir.size()) == 0 &&
+           (host.size() == dir.size() || host[dir.size()] == '\\' || host[dir.size()] == '/');
 }
+// the hard disk stays writable when a copy named with --game is in a folder above it
+static bool InGameFolder(const std::string& host) { return InFolder(host, g_game_dir) && !InFolder(host, g_data_dir); }
 
 void MountDefaults(const std::string& game_dir, const std::string& data_dir) {
     std::lock_guard<std::mutex> lock(g_links_lock);
     fs::path d = data_dir;
     g_devices[kCdRom] = game_dir;
+    g_data_dir = fs::path(data_dir).make_preferred().string();
     g_game_dir = fs::path(game_dir).make_preferred().string();
     while (g_game_dir.size() > 3 && (g_game_dir.back() == '\\' || g_game_dir.back() == '/')) g_game_dir.pop_back();
     g_devices["\\DEVICE\\HARDDISK0\\PARTITION1"] = d / "E";
@@ -383,7 +386,7 @@ Target Resolve(const std::string& xbox_path, uint32_t root_handle, std::string* 
     if (best->first == kCdRom) {
         // a disc file with a stand-in beside the exe (overrides\ by its path on the disc, any case) is read instead,
         // from the extracted files or the disc image alike: a port's changes to the game's own data
-        static const fs::path overrides = app::ExeDir() / "overrides";
+        static const fs::path overrides = app::DataDir() / "overrides";
         std::error_code ec;
         // GameInfo::patch_file: the first time a disc file is opened, the game may change it; the result is written
         // as its stand-in (again only when it differs, so a stand-in made by hand without a patch stays)
@@ -987,7 +990,7 @@ KERNEL_EXPORT(207, NtQueryDirectoryFile, 10) {
                 return false;
             };
             std::lock_guard l(OverridesLock());
-            for (const auto& [k, path] : OverrideFiles(app::ExeDir() / "overrides")) {
+            for (const auto& [k, path] : OverrideFiles(app::DataDir() / "overrides")) {
                 if (k.size() <= key.size() || k.compare(0, key.size(), key) != 0) continue;
                 if (k.find('\\', key.size()) != k.size() - 1) continue;  // in a folder below this one
                 std::string name = path.filename().string();

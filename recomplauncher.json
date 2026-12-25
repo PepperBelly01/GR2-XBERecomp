@@ -1,0 +1,526 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "PepperBelly01/GR2-XBERecomp",
+  "inputs": [
+    {
+      "id": "gr2",
+      "label": "Tom Clancy's Ghost Recon 2 for Xbox: the disc image (.iso), or the extracted folder with default.xbe.",
+      "help": "Keep it where it is: the game reads it while you play.",
+      "role": "game",
+      "formats": [{"type": "file", "extensions": ["iso"]}, {"type": "folder"}],
+      "check": { "file": "default.xbe", "xdvdfs": "default.xbe" }
+    },
+    {
+      "id": "summitstrike",
+      "label": "Tom Clancy's Ghost Recon 2: Summit Strike for Xbox: the disc image (.iso), or the extracted folder with default.xbe.",
+      "help": "Keep it where it is: the game reads it while you play.",
+      "role": "game",
+      "formats": [{"type": "file", "extensions": ["iso"]}, {"type": "folder"}],
+      "check": { "file": "default.xbe", "xdvdfs": "default.xbe" }
+    }
+  ],
+  "prepare": {
+    "program": ["GR2Launcher.exe"],
+    "args": ["--prepare", "--gr2={input:gr2}", "--summitstrike={input:summitstrike}"],
+    "label": "Building the game's code from your copy",
+    "done": ["{data}/prepared.txt"]
+  },
+  "start": { "program": ["GR2Launcher.exe"] },
+  "games": [
+    {
+      "id": "gr2",
+      "name": "Tom Clancy's Ghost Recon 2",
+      "console": "xbox",
+      "args": ["--play", "gr2", "--game={input:gr2}"],
+      "inputs": ["gr2"],
+      "saves": ["{data}/GhostRecon2/hdd/E", "{data}/GhostRecon2/hdd/save_owners.txt"],
+      "opens": "game"
+    },
+    {
+      "id": "summitstrike",
+      "name": "Tom Clancy's Ghost Recon 2: Summit Strike",
+      "console": "xbox",
+      "args": ["--play", "summitstrike", "--game={input:summitstrike}"],
+      "inputs": ["summitstrike"],
+      "saves": ["{data}/SummitStrike/hdd/E", "{data}/SummitStrike/hdd/save_owners.txt"],
+      "opens": "game"
+    }
+  ],
+  "config": [{"id": "main", "format": "toml", "file": [{"path": "{data}/settings.toml"}]}],
+  "folders": {
+    "logs": [{"path": "{data}/logs"}],
+    "textures-gr2": [{"path": "{data}/GhostRecon2/textures/replacement"}],
+    "textures-summitstrike": [{"path": "{data}/SummitStrike/textures/replacement"}]
+  },
+  "actions": [
+    { "id": "textures-gr2", "label": "Open Ghost Recon 2 Textures", "open": "textures-gr2" },
+    { "id": "textures-summitstrike", "label": "Open Summit Strike Textures", "open": "textures-summitstrike" }
+  ],
+  "exit_codes": { "1": "The game couldn't start. The newest log in its logs folder says why." },
+  "looks": {
+    "allowed": false,
+    "reason": "Looks can't be added here: each game runs from a folder of its own inside the release."
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": {"d3d12": "11_0"} },
+    "minimum": { "os": "Windows 10 64-bit", "gpu": "A graphics card with support for Direct3D 12" }
+  },
+  "settings": [
+    {
+      "id": "display_mode",
+      "label": "Display Mode",
+      "group": "Display",
+      "help": "Borderless fills the monitor without changing its mode. Fullscreen changes the monitor to the resolution.",
+      "choices": [
+        { "label": "Borderless", "set": {"display_mode": "\"borderless\""} },
+        { "label": "Fullscreen", "set": {"display_mode": "\"fullscreen\""} },
+        { "label": "Windowed", "set": {"display_mode": "\"windowed\""} }
+      ],
+      "defaults": { "display_mode": "\"borderless\"" }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Display",
+      "help": "In Borderless it sets how sharp the picture is drawn. The game's own menu lists every size your monitor has.",
+      "choices": [
+        { "label": "Desktop", "set": {"width": "0", "height": "0"} },
+        { "label": "1280x720", "set": {"width": "1280", "height": "720"} },
+        { "label": "1920x1080", "set": {"width": "1920", "height": "1080"} },
+        { "label": "2560x1440", "set": {"width": "2560", "height": "1440"} },
+        { "label": "3440x1440", "set": {"width": "3440", "height": "1440"} },
+        { "label": "3840x2160", "set": {"width": "3840", "height": "2160"} }
+      ],
+      "defaults": { "width": "0", "height": "0" }
+    },
+    {
+      "id": "render_percent",
+      "label": "Render Resolution",
+      "group": "Display",
+      "help": "Above 100% is supersampling: sharper, slower.",
+      "choices": [
+        { "label": "50%", "set": {"render_percent": "50"} },
+        { "label": "75%", "set": {"render_percent": "75"} },
+        { "label": "100%", "set": {"render_percent": "100"} },
+        { "label": "125%", "set": {"render_percent": "125"} },
+        { "label": "150%", "set": {"render_percent": "150"} },
+        { "label": "175%", "set": {"render_percent": "175"} },
+        { "label": "200%", "set": {"render_percent": "200"} }
+      ],
+      "defaults": { "render_percent": "100" }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio",
+      "group": "Display",
+      "help": "The wider shapes show more to the sides.",
+      "choices": [
+        { "label": "Automatic", "set": {"aspect": "0"} },
+        { "label": "4:3 (Original)", "set": {"aspect": "1"} },
+        { "label": "16:10", "set": {"aspect": "3"} },
+        { "label": "16:9", "set": {"aspect": "2"} },
+        { "label": "21:9", "set": {"aspect": "4"} },
+        { "label": "32:9", "set": {"aspect": "5"} }
+      ],
+      "defaults": { "aspect": "0" }
+    },
+    {
+      "id": "hud_width",
+      "label": "HUD Width",
+      "group": "Display",
+      "help": "Where the HUD's side pieces sit on an ultrawide picture.",
+      "advanced": true,
+      "choices": [{"label": "Screen Edges", "set": {"hud_width": "0"}}, {"label": "16:9", "set": {"hud_width": "1"}}],
+      "defaults": { "hud_width": "0" }
+    },
+    {
+      "id": "fov",
+      "label": "Field of View",
+      "group": "Display",
+      "help": "Horizontal degrees as on a 4:3 screen. A wider aspect ratio adds to the sides.",
+      "choices": [
+        { "label": "60", "set": {"fov": "60"} },
+        { "label": "65", "set": {"fov": "65"} },
+        { "label": "70", "set": {"fov": "70"} },
+        { "label": "75", "set": {"fov": "75"} },
+        { "label": "80", "set": {"fov": "80"} },
+        { "label": "85", "set": {"fov": "85"} },
+        { "label": "90 (Default)", "set": {"fov": "0"} },
+        { "label": "95", "set": {"fov": "95"} },
+        { "label": "100", "set": {"fov": "100"} },
+        { "label": "105", "set": {"fov": "105"} },
+        { "label": "110", "set": {"fov": "110"} },
+        { "label": "115", "set": {"fov": "115"} },
+        { "label": "120", "set": {"fov": "120"} }
+      ],
+      "defaults": { "fov": "0" }
+    },
+    {
+      "id": "vsync",
+      "label": "Vertical Sync",
+      "group": "Display",
+      "help": "Waits for the monitor's refresh: no tearing, a little more latency.",
+      "choices": [{"label": "Off", "set": {"vsync": "false"}}, {"label": "On", "set": {"vsync": "true"}}],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "hdr_output",
+      "label": "HDR Output",
+      "group": "Display",
+      "help": "Needs Windows HDR turned on for this display. Off there, the game shows in SDR either way.",
+      "choices": [{"label": "Off", "set": {"hdr_output": "false"}}, {"label": "On", "set": {"hdr_output": "true"}}],
+      "defaults": { "hdr_output": "true" }
+    },
+    {
+      "id": "fps_cap",
+      "label": "Max Frame Rate",
+      "group": "Display",
+      "choices": [
+        { "label": "Refresh Rate", "set": {"fps_cap": "1"} },
+        { "label": "30", "set": {"fps_cap": "30"} },
+        { "label": "60", "set": {"fps_cap": "60"} },
+        { "label": "75", "set": {"fps_cap": "75"} },
+        { "label": "90", "set": {"fps_cap": "90"} },
+        { "label": "120", "set": {"fps_cap": "120"} },
+        { "label": "144", "set": {"fps_cap": "144"} },
+        { "label": "165", "set": {"fps_cap": "165"} },
+        { "label": "240", "set": {"fps_cap": "240"} },
+        { "label": "Unlimited", "set": {"fps_cap": "0"} }
+      ],
+      "defaults": { "fps_cap": "1" }
+    },
+    {
+      "id": "fps_counter",
+      "label": "FPS Counter",
+      "group": "Display",
+      "help": "Frames a second, top left.",
+      "choices": [{"label": "Off", "set": {"fps_counter": "false"}}, {"label": "On", "set": {"fps_counter": "true"}}],
+      "defaults": { "fps_counter": "false" }
+    },
+    {
+      "id": "hide_hud",
+      "label": "Hide HUD",
+      "group": "Display",
+      "help": "Hides everything drawn flat over the 3D view in play, subtitles and the pause menu included.",
+      "advanced": true,
+      "choices": [{"label": "Off", "set": {"hide_hud": "false"}}, {"label": "On", "set": {"hide_hud": "true"}}],
+      "defaults": { "hide_hud": "false" }
+    },
+    {
+      "id": "anisotropic_filtering",
+      "label": "Anisotropic Filtering",
+      "group": "Graphics",
+      "help": "Sharper textures on surfaces seen at an angle, like the ground ahead.",
+      "choices": [
+        { "label": "Default", "set": {"anisotropic_filtering": "0"} },
+        { "label": "2x", "set": {"anisotropic_filtering": "2"} },
+        { "label": "4x", "set": {"anisotropic_filtering": "4"} },
+        { "label": "8x", "set": {"anisotropic_filtering": "8"} },
+        { "label": "16x", "set": {"anisotropic_filtering": "16"} }
+      ],
+      "defaults": { "anisotropic_filtering": "0" }
+    },
+    {
+      "id": "msaa",
+      "label": "MSAA",
+      "group": "Graphics",
+      "help": "Smooths the edges of 3D shapes. SMAA does fences and foliage, and the two combine.",
+      "choices": [
+        { "label": "Off", "set": {"msaa": "0"} },
+        { "label": "2x", "set": {"msaa": "2"} },
+        { "label": "4x", "set": {"msaa": "4"} },
+        { "label": "8x", "set": {"msaa": "8"} }
+      ],
+      "defaults": { "msaa": "0" }
+    },
+    {
+      "id": "smaa",
+      "label": "SMAA",
+      "group": "Graphics",
+      "help": "Smooths jagged edges over the whole picture, HUD included. Slightly softer image.",
+      "choices": [{"label": "Off", "set": {"smaa": "false"}}, {"label": "On", "set": {"smaa": "true"}}],
+      "defaults": { "smaa": "false" }
+    },
+    {
+      "id": "ambient_occlusion",
+      "label": "Ambient Occlusion",
+      "group": "Graphics",
+      "help": "Darkens creases, corners and where things meet the ground. GTAO is more accurate and a little slower.",
+      "choices": [
+        { "label": "Off", "set": {"ambient_occlusion": "0"} },
+        { "label": "SSAO", "set": {"ambient_occlusion": "1"} },
+        { "label": "GTAO", "set": {"ambient_occlusion": "2"} }
+      ],
+      "defaults": { "ambient_occlusion": "0" }
+    },
+    {
+      "id": "ao_strength",
+      "label": "AO Strength",
+      "group": "Graphics",
+      "help": "How dark ambient occlusion makes things.",
+      "advanced": true,
+      "choices": [
+        { "label": "25%", "set": {"ao_strength": "25"} },
+        { "label": "50%", "set": {"ao_strength": "50"} },
+        { "label": "75%", "set": {"ao_strength": "75"} },
+        { "label": "100%", "set": {"ao_strength": "100"} },
+        { "label": "125%", "set": {"ao_strength": "125"} },
+        { "label": "150%", "set": {"ao_strength": "150"} },
+        { "label": "200%", "set": {"ao_strength": "200"} }
+      ],
+      "defaults": { "ao_strength": "50" }
+    },
+    {
+      "id": "detail_distance",
+      "label": "Level of Detail",
+      "group": "Graphics",
+      "help": "How many times further out trees, buildings and objects keep their full detail. 1 is the game's own.",
+      "slider": { "key": "detail_distance", "min": 1, "max": 8, "step": 0.25, "format": "%.2f" },
+      "defaults": { "detail_distance": "1.0" }
+    },
+    {
+      "id": "grass_reach",
+      "label": "Grass Distance",
+      "group": "Graphics",
+      "help": "How many times further out grass is drawn before it fades. 1 is the game's own.",
+      "slider": { "key": "grass_reach", "min": 1, "max": 8, "step": 0.25, "format": "%.2f" },
+      "defaults": { "grass_reach": "1.0" }
+    },
+    {
+      "id": "grass_ao_distance",
+      "label": "Grass AO Distance",
+      "group": "Graphics",
+      "help": "How many times further out grass takes ambient occlusion. 1 is 10 m.",
+      "advanced": true,
+      "slider": { "key": "grass_ao_distance", "min": 1, "max": 8, "step": 0.5, "format": "%.1f" },
+      "defaults": { "grass_ao_distance": "1.0" }
+    },
+    {
+      "id": "shadow_distance",
+      "label": "Shadow Distance",
+      "group": "Graphics",
+      "help": "How many times further out shadows are drawn before they fade. 1 is the game's own.",
+      "slider": { "key": "shadow_distance", "min": 1, "max": 8, "step": 0.5, "format": "%.1f" },
+      "defaults": { "shadow_distance": "1.0" }
+    },
+    {
+      "id": "blood",
+      "label": "Blood (Ghost Recon 2)",
+      "group": "Graphics",
+      "help": "Blood on hits. The effect comes from Summit Strike, so it shows once you've set up both games.",
+      "choices": [{"label": "Off", "set": {"blood": "false"}}, {"label": "On", "set": {"blood": "true"}}],
+      "defaults": { "blood": "true" }
+    },
+    {
+      "id": "audio_output",
+      "label": "Output",
+      "group": "Audio",
+      "help": "Automatic follows the speakers Windows has set up.",
+      "choices": [
+        { "label": "Automatic", "set": {"audio_output": "0"} },
+        { "label": "Stereo", "set": {"audio_output": "1"} },
+        { "label": "5.1 Surround", "set": {"audio_output": "2"} },
+        { "label": "Mono", "set": {"audio_output": "3"} }
+      ],
+      "defaults": { "audio_output": "0" }
+    },
+    {
+      "id": "volume_effects",
+      "label": "Effects Volume",
+      "group": "Audio",
+      "help": "Gunfire, explosions, impacts and vehicles. 100 is the game's own.",
+      "slider": { "key": "volume_effects", "min": 0, "max": 100, "step": 5, "format": "%.1f" },
+      "defaults": { "volume_effects": "100.0" }
+    },
+    {
+      "id": "volume_ambient",
+      "label": "Ambient Volume",
+      "group": "Audio",
+      "help": "The long sounds of the surroundings, such as rain. 100 is the game's own.",
+      "slider": { "key": "volume_ambient", "min": 0, "max": 100, "step": 5, "format": "%.1f" },
+      "defaults": { "volume_ambient": "100.0" }
+    },
+    {
+      "id": "volume_voice",
+      "label": "Voice Volume",
+      "group": "Audio",
+      "help": "Your team's and the enemy's voices, the radio included. 100 is the game's own.",
+      "slider": { "key": "volume_voice", "min": 0, "max": 100, "step": 5, "format": "%.1f" },
+      "defaults": { "volume_voice": "100.0" }
+    },
+    {
+      "id": "volume_music",
+      "label": "Music Volume",
+      "group": "Audio",
+      "help": "The menu and mission music. 100 is the game's own.",
+      "slider": { "key": "volume_music", "min": 0, "max": 100, "step": 5, "format": "%.1f" },
+      "defaults": { "volume_music": "100.0" }
+    },
+    {
+      "id": "volume_reverb",
+      "label": "Reverb",
+      "group": "Audio",
+      "help": "The echo of the surroundings on every sound. 100 is the game's own.",
+      "slider": { "key": "volume_reverb", "min": 0, "max": 100, "step": 5, "format": "%.1f" },
+      "defaults": { "volume_reverb": "100.0" }
+    },
+    {
+      "id": "language",
+      "label": "Language",
+      "group": "General",
+      "help": "Text, voices and videos.",
+      "choices": [
+        { "label": "English", "set": {"language": "0.0"} },
+        { "label": "French", "set": {"language": "1.0"} },
+        { "label": "German", "set": {"language": "2.0"} },
+        { "label": "Italian", "set": {"language": "3.0"} },
+        { "label": "Spanish", "set": {"language": "4.0"} }
+      ],
+      "defaults": { "language": "0.0" }
+    },
+    {
+      "id": "skip_intros",
+      "label": "Skip Intros",
+      "group": "General",
+      "help": "The logo movies at start up.",
+      "choices": [{"label": "Off", "set": {"skip_intros": "false"}}, {"label": "On", "set": {"skip_intros": "true"}}],
+      "defaults": { "skip_intros": "false" }
+    },
+    {
+      "id": "pause_on_focus_loss",
+      "label": "Pause On Focus Loss",
+      "group": "General",
+      "help": "The game and its sound wait while the window is in the background.",
+      "choices": [
+        { "label": "Off", "set": {"pause_on_focus_loss": "false"} },
+        { "label": "On", "set": {"pause_on_focus_loss": "true"} }
+      ],
+      "defaults": { "pause_on_focus_loss": "true" }
+    },
+    {
+      "id": "persistent_bodies",
+      "label": "Persistent Bodies",
+      "group": "General",
+      "help": "How many bodies stay on the map, newest first.",
+      "choices": [
+        { "label": "Off (Original)", "set": {"persistent_bodies": "0"} },
+        { "label": "32", "set": {"persistent_bodies": "32"} },
+        { "label": "64", "set": {"persistent_bodies": "64"} },
+        { "label": "128", "set": {"persistent_bodies": "128"} },
+        { "label": "All", "set": {"persistent_bodies": "65535"} }
+      ],
+      "defaults": { "persistent_bodies": "0" }
+    },
+    {
+      "id": "split_third_person",
+      "label": "Third Person in Split Screen",
+      "group": "Camera",
+      "help": "Every player gets the over the shoulder view. The original games only have first person in split screen.",
+      "choices": [{"label": "Off", "set": {"split_third_person": "false"}}, {"label": "On", "set": {"split_third_person": "true"}}],
+      "defaults": { "split_third_person": "false" }
+    },
+    {
+      "id": "camera_height",
+      "label": "Camera Height",
+      "group": "Camera",
+      "help": "Metres higher or lower the third person camera sits. 0 is the game's own.",
+      "advanced": true,
+      "slider": { "key": "camera_height", "min": -0.3, "max": 0.5, "step": 0.01, "format": "%.2f" },
+      "defaults": { "camera_height": "0.0" }
+    },
+    {
+      "id": "camera_distance",
+      "label": "Camera Distance",
+      "group": "Camera",
+      "help": "Metres further back or closer the third person camera sits. 0 is the game's own.",
+      "advanced": true,
+      "slider": { "key": "camera_distance", "min": -0.75, "max": 1.5, "step": 0.05, "format": "%.2f" },
+      "defaults": { "camera_distance": "0.0" }
+    },
+    {
+      "id": "shoulder_offset_right",
+      "label": "Right Shoulder Offset",
+      "group": "Camera",
+      "help": "Metres further out the camera sits over the right shoulder. 0 is the game's own.",
+      "advanced": true,
+      "slider": { "key": "shoulder_offset_right", "min": 0, "max": 0.25, "step": 0.01, "format": "%.2f" },
+      "defaults": { "shoulder_offset_right": "0.0" }
+    },
+    {
+      "id": "shoulder_offset_left",
+      "label": "Left Shoulder Offset",
+      "group": "Camera",
+      "help": "Metres further out the camera sits over the left shoulder. 0 mirrors the right shoulder.",
+      "advanced": true,
+      "slider": { "key": "shoulder_offset_left", "min": 0, "max": 0.25, "step": 0.01, "format": "%.2f" },
+      "defaults": { "shoulder_offset_left": "0.0" }
+    },
+    {
+      "id": "mouse_x",
+      "label": "Horizontal Sensitivity",
+      "group": "Mouse and Keyboard",
+      "slider": { "key": "mouse_x", "min": 0.1, "max": 10, "step": 0.1, "format": "%.1f" },
+      "defaults": { "mouse_x": "1.0" }
+    },
+    {
+      "id": "mouse_y",
+      "label": "Vertical Sensitivity",
+      "group": "Mouse and Keyboard",
+      "slider": { "key": "mouse_y", "min": 0.1, "max": 10, "step": 0.1, "format": "%.1f" },
+      "defaults": { "mouse_y": "1.0" }
+    },
+    {
+      "id": "invert_mouse_x",
+      "label": "Invert Mouse X Axis",
+      "group": "Mouse and Keyboard",
+      "choices": [{"label": "Off", "set": {"invert_mouse_x": "false"}}, {"label": "On", "set": {"invert_mouse_x": "true"}}],
+      "defaults": { "invert_mouse_x": "false" }
+    },
+    {
+      "id": "invert_mouse_y",
+      "label": "Invert Mouse Y Axis",
+      "group": "Mouse and Keyboard",
+      "choices": [{"label": "Off", "set": {"invert_mouse_y": "false"}}, {"label": "On", "set": {"invert_mouse_y": "true"}}],
+      "defaults": { "invert_mouse_y": "false" }
+    },
+    {
+      "id": "sprint_mode",
+      "label": "Run",
+      "group": "Mouse and Keyboard",
+      "help": "Hold: run while the key is held. Toggle: a press starts, another stops.",
+      "choices": [{"label": "Hold", "set": {"sprint_mode": "0"}}, {"label": "Toggle", "set": {"sprint_mode": "1"}}],
+      "defaults": { "sprint_mode": "1" }
+    },
+    {
+      "id": "slow_walk_mode",
+      "label": "Slow Walk",
+      "group": "Mouse and Keyboard",
+      "help": "Hold: slow while the key is held. Toggle: a press slows, another goes back.",
+      "choices": [{"label": "Hold", "set": {"slow_walk_mode": "0"}}, {"label": "Toggle", "set": {"slow_walk_mode": "1"}}],
+      "defaults": { "slow_walk_mode": "0" }
+    },
+    {
+      "id": "vibration",
+      "label": "Vibration",
+      "group": "Controller",
+      "help": "Rumble on controllers that have it.",
+      "choices": [{"label": "Off", "set": {"vibration": "false"}}, {"label": "On", "set": {"vibration": "true"}}],
+      "defaults": { "vibration": "true" }
+    },
+    {
+      "id": "pad_invert_x",
+      "label": "Invert Stick X Axis",
+      "group": "Controller",
+      "choices": [{"label": "Off", "set": {"pad_invert_x": "false"}}, {"label": "On", "set": {"pad_invert_x": "true"}}],
+      "defaults": { "pad_invert_x": "false" }
+    },
+    {
+      "id": "pad_invert_y",
+      "label": "Invert Stick Y Axis",
+      "group": "Controller",
+      "choices": [{"label": "Off", "set": {"pad_invert_y": "false"}}, {"label": "On", "set": {"pad_invert_y": "true"}}],
+      "defaults": { "pad_invert_y": "false" }
+    }
+  ]
+}

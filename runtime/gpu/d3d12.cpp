@@ -1876,7 +1876,7 @@ constexpr uint32_t kShaderCacheMagic = 0x31435358;  // "XSC1"
 constexpr uint32_t kShaderCacheVersion = 1;         // bumped with the compile flags or the hashing
 void D3D12Backend::LoadCaches() {
     namespace fs = std::filesystem;
-    fs::path dir = app::ExeDir() / "cache";
+    fs::path dir = app::DataDir() / "cache";
     std::error_code ec;
     fs::create_directories(dir, ec);
     fs::path shaders = dir / "shaders.bin";
@@ -1941,7 +1941,7 @@ void D3D12Backend::SaveCaches(bool now) {
     std::vector<uint8_t> out(pso_lib_->GetSerializedSize());
     if (out.empty() || FAILED(pso_lib_->Serialize(out.data(), out.size()))) return;
     namespace fs = std::filesystem;
-    fs::path dir = app::ExeDir() / "cache";
+    fs::path dir = app::DataDir() / "cache";
     fs::path tmp = dir / "pipelines.tmp";
     if (FILE* f = _wfopen(tmp.c_str(), L"wb")) {
         bool ok = std::fwrite(out.data(), 1, out.size(), f) == out.size();
@@ -4200,7 +4200,7 @@ void D3D12Backend::StartCapture() {
     char stamp[32];
     snprintf(stamp, sizeof(stamp), "%02u%02u%02u", tm.wHour, tm.wMinute, tm.wSecond);
     std::error_code ec;
-    cap_dir_ = std::filesystem::weakly_canonical(app::ExeDir() / diag::CaptureDir() / stamp, ec);
+    cap_dir_ = std::filesystem::weakly_canonical(app::DataDir() / diag::CaptureDir() / stamp, ec);
     std::filesystem::create_directories(cap_dir_, ec);
     cap_ = _wfopen((cap_dir_ / "frame.txt").c_str(), L"w");
     cap_i_ = cap_rt_ = 0;
@@ -5255,7 +5255,7 @@ void D3D12Backend::SaveHistory() {
     char stamp[32];
     snprintf(stamp, sizeof(stamp), "%02u%02u%02u", tm.wHour, tm.wMinute, tm.wSecond);
     std::error_code ec;
-    auto dir = app::ExeDir() / "frames" / stamp;
+    auto dir = app::DataDir() / "frames" / stamp;
     std::filesystem::create_directories(dir, ec);
     FILE* txt = _wfopen((dir / "frames.txt").c_str(), L"w");
     for (uint32_t k = 0; k < n; k++) {  // oldest first: 000 .., the last the frame just presented

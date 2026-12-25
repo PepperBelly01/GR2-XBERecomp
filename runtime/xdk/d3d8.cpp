@@ -1181,7 +1181,7 @@ void BeforeDraw(bool up) {
                 src += b;
             }
             std::error_code ec;
-            auto dir = app::ExeDir() / "programs";
+            auto dir = app::DataDir() / "programs";
             std::filesystem::create_directories(dir, ec);
             char name[40];
             std::snprintf(name, sizeof name, "%016llX.hlsl", (unsigned long long)vs->hash);
